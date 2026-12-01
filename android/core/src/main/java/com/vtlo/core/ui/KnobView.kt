@@ -42,18 +42,18 @@ class KnobView(
     private var lastX = 0f
     private var lastY = 0f
 
-    private val labelPaint = textPaint(Palette.ink, sp(10.5f))
-    private val valuePaint = textPaint(Palette.red, sp(11f))
+    private val labelPaint = textPaint(Palette.inkMuted, sp(10.5f), bold = false)
+    private val valuePaint = textPaint(Palette.ink, sp(11f), bold = false)
     private val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Palette.knobBody }
     private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Palette.knobRim; style = Paint.Style.STROKE; strokeWidth = dp(2.5f)
+        color = Palette.knobRim; style = Paint.Style.STROKE; strokeWidth = dp(1.5f)
     }
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Palette.panelEdge; style = Paint.Style.STROKE; strokeWidth = dp(3f)
+        color = android.graphics.Color.parseColor("#3A3A3A"); style = Paint.Style.STROKE; strokeWidth = dp(3f)
         strokeCap = Paint.Cap.ROUND
     }
     private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Palette.red; style = Paint.Style.STROKE; strokeWidth = dp(3f)
+        color = Palette.teal; style = Paint.Style.STROKE; strokeWidth = dp(3f)
         strokeCap = Paint.Cap.ROUND
     }
     private val pointerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -114,17 +114,6 @@ class KnobView(
         canvas.drawArc(arcRect, start, sweep, false, trackPaint)
         canvas.drawArc(arcRect, start, sweep * value, false, arcPaint)
 
-        // Scale ticks
-        for (i in 0..10) {
-            val a = Math.toRadians((start + sweep * i / 10f).toDouble())
-            val r1 = r * 1.32f
-            val r2 = r * 1.42f
-            canvas.drawLine(
-                cx + (cos(a) * r1).toFloat(), cy + (sin(a) * r1).toFloat(),
-                cx + (cos(a) * r2).toFloat(), cy + (sin(a) * r2).toFloat(), tickPaint
-            )
-        }
-
         canvas.drawCircle(cx, cy, r, bodyPaint)
         canvas.drawCircle(cx, cy, r - dp(1.5f), rimPaint)
         val a = Math.toRadians((start + sweep * value).toDouble())
@@ -133,7 +122,9 @@ class KnobView(
             cx + (cos(a) * r * 0.85f).toFloat(), cy + (sin(a) * r * 0.85f).toFloat(), pointerPaint
         )
 
-        valuePaint.color = if (dragging) Palette.red else Palette.inkMuted
+        valuePaint.color = if (dragging) Palette.accent else Palette.ink
+        arcPaint.color = if (dragging) Palette.accent else Palette.teal
+        pointerPaint.color = if (dragging) Palette.accent else Palette.knobPointer
         canvas.drawText(format(value), cx, height - sp(4f), valuePaint)
     }
 

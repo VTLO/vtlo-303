@@ -67,6 +67,7 @@ class BassScreen(
     private lateinit var keyboard: KeyboardView
     private lateinit var bpmText: TextView
     private lateinit var lengthKnob: KnobView
+    private var scope: FilterScopeView? = null
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -120,6 +121,7 @@ class BassScreen(
         content.addView(panel("SEQUENCER").apply {
             addView(stepGrid(intArrayOf(16), cellHeight = dpi(64)))
         })
+        if (wobble) content.addView(scopePanel(dpi(78)))
 
         val bottom = row()
         bottom.addView(panel("KEYBOARD").apply {
@@ -156,6 +158,7 @@ class BassScreen(
         val right = if (wide) column() else left
         left.addView(header(compact = false))
         left.addView(panel("VOICE").apply { addView(FlowGrid(context, dpi(70)).also(::addVoiceControls)) })
+        if (wobble) left.addView(scopePanel(dpi(110)))
         left.addView(panel("EFFECTS · MASTER").apply { addView(FlowGrid(context, dpi(70)).also(::addFxControls)) })
         right.addView(sequencerPanel())
 
@@ -166,6 +169,13 @@ class BassScreen(
             content.addView(left, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
         return scroll
+    }
+
+    /** The wobble page's filter display, in a panel. */
+    private fun scopePanel(height: Int): View = panel("FILTER · 24 dB LOW-PASS · WOBBLE").apply {
+        val v = FilterScopeView(context, engine)
+        scope = v
+        addView(v, LinearLayout.LayoutParams(MATCH_PARENT, height))
     }
 
     private fun column() = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -210,7 +220,7 @@ class BassScreen(
             gravity = Gravity.CENTER
             setPadding(dpi(12), dpi(2), dpi(12), dpi(2))
             background = GradientDrawable().apply {
-                setColor(0xFF0E0C0B.toInt()); cornerRadius = dpi(6).toFloat()
+                setColor(Palette.display); cornerRadius = dpi(6).toFloat()
                 setStroke(dpi(1), Palette.knobRim)
             }
             contentDescription = "Tempo"
@@ -622,6 +632,7 @@ class BassScreen(
     }
 
     override fun onFrame(playing: Boolean) {
+        scope?.invalidate() // the live wobble
         val step = if (playing && engine.playingPattern == pattern) engine.currentStep else -1
         if (step != lastStep) {
             if (lastStep in cells.indices) cells[lastStep].apply { this.playing = false; invalidate() }

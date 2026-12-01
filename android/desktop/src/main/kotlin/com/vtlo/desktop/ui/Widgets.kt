@@ -15,29 +15,41 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** The hardware palette, shared with the Android app. */
+/**
+ * The palette: neutral dark greys with one orange for what is on or selected, teal for values and the
+ * playhead, pink for emphasis (an accented hit, a clip) and a periwinkle for audio. Flat surfaces, thin edges.
+ */
 object Colors {
-    val chassis = Color(0x1A1816)
-    val panel = Color(0xC6C2BC)
-    val panelShade = Color(0xB4B0AA)
-    val panelEdge = Color(0x8E8A84)
-    val ink = Color(0x1A1A1A)
-    val inkMuted = Color(0x5E5A56)
-    val red = Color(0xC02020)
-    val ledOn = Color(0xFF2A1A)
-    val ledOff = Color(0x5A2A2A)
-    val knobBody = Color(0x262422)
-    val knobRim = Color(0x4A4744)
-    val pointer = Color(0xF0ECE6)
-    val keyWhite = Color(0xEAE6E0)
-    val keyWhitePressed = Color(0xD2CEC8)
-    val keyBlack = Color(0x1A1816)
-    val keyBlackPressed = Color(0x3A3836)
-    val button = Color(0x2E2C2A)
-    val buttonPressed = Color(0x45423F)
-    val buttonText = Color(0xE8E4DE)
-    val panelText = Color(0xC6C2BC)
-    val display = Color(0x0E0C0B)
+    val chassis = Color(0x161616)
+    val panel = Color(0x2A2A2A)
+    val panelShade = Color(0x242424)
+    val panelEdge = Color(0x3E3E3E)
+    val panelHeader = Color(0x1F1F1F)
+    val ink = Color(0xD4D4D4)
+    val inkMuted = Color(0x8A8A8A)
+    val accent = Color(0xFF9F2E)
+    val teal = Color(0x22C7D2)
+    val pink = Color(0xF2487F)
+    val yellow = Color(0xF5D04A)
+    val audio = Color(0x9B97F6)
+    /** Kept for the widgets that always called the highlight colour "red". */
+    val red = accent
+    val ledOn = accent
+    val ledOff = Color(0x4A4034)
+    val knobBody = Color(0x1C1C1C)
+    val knobRim = Color(0x4E4E4E)
+    val pointer = Color(0xE9E9E9)
+    val keyWhite = Color(0xCFCFCF)
+    val keyWhitePressed = Color(0x8FDCE2)
+    val keyBlack = Color(0x101010)
+    val keyBlackPressed = Color(0x1B8E96)
+    val keyLabel = Color(0x585858)
+    val button = Color(0x3A3A3A)
+    val buttonPressed = Color(0x4D4D4D)
+    val buttonText = Color(0xDADADA)
+    val onAccent = Color(0x141414)
+    val panelText = Color(0xA8A8A8)
+    val display = Color(0x0F0F0F)
 }
 
 fun font(size: Float, bold: Boolean = true): Font = Font(Font.SANS_SERIF, if (bold) Font.BOLD else Font.PLAIN, 1).deriveFont(size)
@@ -107,8 +119,15 @@ abstract class Widget {
 class PanelBox(var title: () -> String) : Widget() {
     override val interactive = false
     override fun paint(g: Graphics2D) {
-        g.roundRect(x, y, w, h, 10f, Colors.panel, Colors.panelEdge)
-        g.textLeft(title(), x + 12f, y + 17f, font(11f), Colors.red)
+        g.roundRect(x, y, w, h, 5f, Colors.panel, Colors.panelEdge)
+        // The device title bar: a darker strip with a small power dot, like a rack device.
+        val clip = g.clip
+        g.clip(RoundRectangle2D.Float(x, y, w, h, 10f, 10f))
+        g.color = Colors.panelHeader
+        g.fillRect(x.toInt(), y.toInt(), w.toInt() + 1, 22)
+        g.clip = clip
+        g.dot(x + 13f, y + 11f, 4f, Colors.accent)
+        g.textLeft(title(), x + 24f, y + 15f, font(10.5f), Colors.ink)
     }
 }
 
@@ -121,8 +140,9 @@ class TextBox(var text: () -> String, val size: Float, val color: Color, val bol
 class BpmDisplay(var value: () -> Int) : Widget() {
     override val interactive = false
     override fun paint(g: Graphics2D) {
-        g.roundRect(x, y, w, h, 6f, Colors.display, Colors.knobRim)
-        g.textCentered("%3d".format(value()), x + w / 2, y + h * 0.75f, Font(Font.MONOSPACED, Font.PLAIN, 1).deriveFont(h * 0.62f), Colors.ledOn)
+        g.roundRect(x, y, w, h, 4f, Colors.display, Colors.panelEdge)
+        g.textCentered("%3d".format(value()), x + w / 2, y + h * 0.72f, Font(Font.SANS_SERIF, Font.BOLD, 1).deriveFont(h * 0.52f), Colors.accent)
+        g.textCentered("BPM", x + w / 2, y + h - 4f, font(7.5f), Colors.inkMuted)
     }
 }
 
@@ -152,30 +172,24 @@ class Knob(
 
     override fun paint(g: Graphics2D) {
         val cx = x + w / 2
-        val r = min(w * 0.33f, (h - 34f) * 0.42f)
+        val r = min(w * 0.3f, (h - 34f) * 0.38f)
         val cy = y + 16f + (h - 34f) / 2
-        g.textCentered(label, cx, y + 11f, g.fit(label, 10.5f, w - 2), Colors.ink)
-        val ar = r * 1.2f
-        g.stroke = BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-        g.color = Colors.panelEdge
+        g.textCentered(label, cx, y + 11f, g.fit(label, 10f, w - 2, false), Colors.inkMuted)
+        val ar = r * 1.22f
+        g.stroke = BasicStroke(3.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+        g.color = Color(0x3A3A3A)
         g.draw(Arc2D.Float(cx - ar, cy - ar, ar * 2, ar * 2, 225f, -270f, Arc2D.OPEN))
-        g.color = Colors.red
-        g.draw(Arc2D.Float(cx - ar, cy - ar, ar * 2, ar * 2, 225f, -270f * value, Arc2D.OPEN))
-        g.stroke = BasicStroke(1.2f)
-        g.color = Colors.inkMuted
-        for (i in 0..10) {
-            val a = Math.toRadians(225.0 - 27.0 * i)
-            g.draw(Line2D.Double(cx + cos(a) * r * 1.36, cy - sin(a) * r * 1.36, cx + cos(a) * r * 1.46, cy - sin(a) * r * 1.46))
-        }
+        g.color = if (dragging) Colors.accent else Colors.teal
+        if (value > 0.004f) g.draw(Arc2D.Float(cx - ar, cy - ar, ar * 2, ar * 2, 225f, -270f * value, Arc2D.OPEN))
         g.dot(cx, cy, r, Colors.knobBody)
-        g.stroke = BasicStroke(2f)
+        g.stroke = BasicStroke(1.4f)
         g.color = Colors.knobRim
-        g.draw(Ellipse2D.Float(cx - r + 1.5f, cy - r + 1.5f, (r - 1.5f) * 2, (r - 1.5f) * 2))
+        g.draw(Ellipse2D.Float(cx - r + 0.7f, cy - r + 0.7f, (r - 0.7f) * 2, (r - 0.7f) * 2))
         val a = Math.toRadians(225.0 - 270.0 * value)
-        g.stroke = BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-        g.color = Colors.pointer
-        g.draw(Line2D.Double(cx + cos(a) * r * 0.25, cy - sin(a) * r * 0.25, cx + cos(a) * r * 0.85, cy - sin(a) * r * 0.85))
-        g.textCentered(format(value), cx, y + h - 4f, font(11f), if (dragging) Colors.red else Colors.inkMuted)
+        g.stroke = BasicStroke(2.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+        g.color = if (dragging) Colors.accent else Colors.pointer
+        g.draw(Line2D.Double(cx + cos(a) * r * 0.2, cy - sin(a) * r * 0.2, cx + cos(a) * r * 0.82, cy - sin(a) * r * 0.82))
+        g.textCentered(format(value), cx, y + h - 4f, font(11f, false), if (dragging) Colors.accent else Colors.ink)
     }
 
     override fun press(p: Press): Boolean {
@@ -227,18 +241,15 @@ class Pad(
     override val tooltip get() = hint
 
     override fun paint(g: Graphics2D) {
-        val bg = if (down) (if (dark) Colors.buttonPressed else Colors.panelShade) else (if (dark) Colors.button else Colors.panel)
-        g.roundRect(x + 2, y + 2, w - 4, h - 4, 6f, bg, Colors.panelEdge)
-        var ty = y + h / 2 + 4.5f
-        if (led) {
-            val ly = y + min(13f, h * 0.28f)
-            if (active) g.dot(x + w / 2, ly, 8f, Color(255, 42, 26, 70))
-            g.dot(x + w / 2, ly, 4f, if (active) Colors.ledOn else Colors.ledOff)
-            ty += min(7f, h * 0.14f)
-        } else if (active) {
-            g.roundRect(x + 2, y + 2, w - 4, h - 4, 6f, null, Colors.ledOn, 2.5f)
+        // Flat buttons; what is on is filled with the accent colour and carries dark text.
+        val bg = when {
+            active -> if (down) Color(0xE08A22) else Colors.accent
+            down -> Colors.buttonPressed
+            dark -> Colors.button
+            else -> Color(0x333333)
         }
-        g.textCentered(text, x + w / 2, ty, g.fit(text, 12f, w - 10), if (dark) Colors.buttonText else Colors.ink)
+        g.roundRect(x + 1.5f, y + 1.5f, w - 3, h - 3, 4f, bg, if (active) null else Color(0x242424))
+        g.textCentered(text, x + w / 2, y + h / 2 + 4.5f, g.fit(text, 12f, w - 10), if (active) Colors.onAccent else if (dark) Colors.buttonText else Colors.ink)
     }
 
     override fun press(p: Press): Boolean {
@@ -269,15 +280,19 @@ class NoteStep(val index: Int, private val onClick: () -> Unit, private val onRi
     override val tooltip get() = "Step ${index + 1}: click to select, right-click toggles the gate"
 
     override fun paint(g: Graphics2D) {
-        g.roundRect(x + 2, y + 2, w - 4, h - 4, 5f, if (inLength) Colors.panel else Colors.panelEdge,
-            if (selected) Colors.red else Colors.panelEdge, if (selected) 3f else 1f)
+        val fill = when {
+            !inLength -> Color(0x1F1F1F)
+            gate -> Color(0x3A3A3A)
+            else -> Color(0x2C2C2C)
+        }
+        g.roundRect(x + 2, y + 2, w - 4, h - 4, 4f, fill, if (selected) Colors.accent else Color(0x242424), if (selected) 2.2f else 1f)
         val cx = x + w / 2
-        g.dot(cx, y + h * 0.15f, 4f, if (playing) Colors.ledOn else Colors.ledOff)
-        g.textCentered("${index + 1}", cx, y + h * 0.38f, font(9f), Colors.inkMuted)
+        if (playing) g.roundRect(x + 2, y + 2, w - 4, 4f, 2f, Colors.teal)
+        g.textCentered("${index + 1}", cx, y + h * 0.36f, font(9f, false), Colors.inkMuted)
         g.textCentered(if (gate) note else "—", cx, y + h * 0.66f, font(13f), if (gate) Colors.ink else Colors.inkMuted)
         if (gate && (accent || slide)) {
             val tag = if (accent && slide) "ACC SLD" else if (accent) "ACC" else "SLD"
-            g.textCentered(tag, cx, y + h - 6f, g.fit(tag, 9f, w - 6), Colors.red)
+            g.textCentered(tag, cx, y + h - 6f, g.fit(tag, 9f, w - 6), if (accent) Colors.accent else Colors.teal)
         }
     }
 
@@ -298,14 +313,16 @@ class GridStep(val step: Int, private val name: () -> String, private val onClic
 
     override fun paint(g: Graphics2D) {
         var fill = when {
-            accent -> Colors.red
-            on -> Colors.knobBody
-            (step / 4) % 2 == 0 -> Colors.panel
-            else -> Colors.panelShade
+            accent -> Colors.pink
+            on -> Colors.accent
+            (step / 4) % 2 == 0 -> Color(0x383838)
+            else -> Color(0x2F2F2F)
         }
-        if (!inLength) fill = Color(fill.red, fill.green, fill.blue, 90)
-        g.roundRect(x + 1.5f, y + 1.5f, w - 3, h - 3, 4f, fill, if (playing) Colors.ledOn else Colors.panelEdge, if (playing) 2.5f else 1f)
-        if (on) g.dot(x + w / 2, y + h / 2, min(w, h) * 0.12f, if (playing) Colors.ledOn else if (accent) Color.WHITE else Colors.ledOff)
+        if (!inLength) fill = Color(fill.red, fill.green, fill.blue, 70)
+        g.roundRect(x + 1.5f, y + 1.5f, w - 3, h - 3, 3f, fill)
+        if (playing) {
+            g.roundRect(x + 1.5f, y + 1.5f, w - 3, h - 3, 3f, Color(Colors.teal.red, Colors.teal.green, Colors.teal.blue, if (on) 120 else 55), Colors.teal, 1.6f)
+        }
     }
 
     override fun press(p: Press): Boolean {
@@ -321,8 +338,8 @@ class Ruler(var current: () -> Int, var length: () -> Int) : Widget() {
         val cw = w / 16
         for (i in 0 until 16) {
             val cx = x + (i + 0.5f) * cw
-            g.dot(cx - 7f, y + h / 2, 3f, if (i == current()) Colors.ledOn else Colors.ledOff)
-            g.textLeft("${i + 1}", cx - 2f, y + h / 2 + 3.5f, font(9f), if (i < length()) Colors.ink else Colors.panelEdge)
+            g.dot(cx - 7f, y + h / 2, 3f, if (i == current()) Colors.teal else Color(0x3A3A3A))
+            g.textLeft("${i + 1}", cx - 2f, y + h / 2 + 3.5f, font(9f, false), if (i < length()) Colors.ink else Colors.panelEdge)
         }
     }
 }
@@ -337,9 +354,9 @@ class TrackPad(private val onClick: () -> Unit) : Widget() {
     override val tooltip get() = "$name ($tag kit): click to select and hear it"
 
     override fun paint(g: Graphics2D) {
-        g.roundRect(x + 1.5f, y + 1.5f, w - 3, h - 3, 4f, Colors.button,
-            if (selected) Colors.ledOn else Colors.panelEdge, if (selected) 2.5f else 1f)
-        g.dot(x + 10f, y + h / 2, 3.5f, if (lit) Colors.ledOn else Colors.ledOff)
+        g.roundRect(x + 1.5f, y + 1.5f, w - 3, h - 3, 4f, if (lit) Colors.buttonPressed else Colors.button,
+            if (selected) Colors.accent else Color(0x242424), if (selected) 2.2f else 1f)
+        g.dot(x + 10f, y + h / 2, 3.5f, if (lit) Colors.teal else Color(0x555555))
         g.textLeft(name, x + 18f, y + h / 2 + 4.5f, font(min(12f, h * 0.45f)), Colors.buttonText)
         val f = font(8f, false)
         g.font = f
@@ -380,15 +397,15 @@ class Keys(private val onDown: (Int) -> Unit, private val onUp: () -> Unit) : Wi
         for (i in 0 until 8) {
             val k = white[i]
             g.roundRect(x + i * ww + 1, y, ww - 2, h, 4f, if (pressed == k) Colors.keyWhitePressed else Colors.keyWhite)
-            if (highlighted == k) g.dot(x + i * ww + ww / 2, y + h - 30f, 5f, Colors.ledOn)
+            if (highlighted == k) g.dot(x + i * ww + ww / 2, y + h - 30f, 5f, Colors.accent)
             val label = if (i == 0) names[i] + octave else if (i == 7) names[i] + (octave.toIntOrNull()?.plus(1) ?: "") else names[i]
-            g.textCentered(label, x + i * ww + ww / 2, y + h - 10f, font(10f), Colors.inkMuted)
+            g.textCentered(label, x + i * ww + ww / 2, y + h - 10f, font(10f, false), Colors.keyLabel)
         }
         for (i in black.indices) {
             val k = black[i]
             val cx = x + blackPos[i] * ww
             g.roundRect(cx - ww * 0.3f, y, ww * 0.6f, h * 0.6f, 4f, if (pressed == k) Colors.keyBlackPressed else Colors.keyBlack)
-            if (highlighted == k) g.dot(cx, y + h * 0.6f - 12f, 4f, Colors.ledOn)
+            if (highlighted == k) g.dot(cx, y + h * 0.6f - 12f, 4f, Colors.accent)
         }
     }
 
@@ -476,10 +493,10 @@ class Waveform(private val onTrim: (Float, Float) -> Unit) : Widget() {
         val ex = x + end * w
         for (c in 0 until columns.size / 2) {
             val px = x + c
-            g.color = if (px in sx..ex) Colors.panelText else Colors.knobRim
+            g.color = if (px in sx..ex) Colors.audio else Color(0x4A4880)
             g.draw(Line2D.Float(px, mid - columns[c * 2 + 1] * amp, px, mid - columns[c * 2] * amp))
         }
-        g.color = Color(0, 0, 0, 150)
+        g.color = Color(0, 0, 0, 120)
         g.fill(java.awt.geom.Rectangle2D.Float(x, y, sx - x, h))
         g.fill(java.awt.geom.Rectangle2D.Float(ex, y, x + w - ex, h))
         g.stroke = BasicStroke(2f)
@@ -527,9 +544,9 @@ class SamplePad(val pad: Int, private val onClick: () -> Unit) : Widget() {
     override val tooltip get() = "Pad ${pad + 1}: click to select and play (keys Q W E R / A S D F)"
 
     override fun paint(g: Graphics2D) {
-        g.roundRect(x + 2, y + 2, w - 4, h - 4, 6f, if (lit) Colors.buttonPressed else Colors.button,
-            if (selected) Colors.ledOn else Colors.panelEdge, if (selected) 2.5f else 1f)
-        g.dot(x + w - 10f, y + 10f, 3.5f, if (lit) Colors.ledOn else Colors.ledOff)
+        g.roundRect(x + 2, y + 2, w - 4, h - 4, 4f, if (lit) Colors.buttonPressed else Colors.button,
+            if (selected) Colors.accent else Color(0x242424), if (selected) 2.2f else 1f)
+        g.dot(x + w - 10f, y + 10f, 3.5f, if (lit) Colors.teal else Color(0x555555))
         if (hasSteps) g.dot(x + w - 10f, y + h - 10f, 2.5f, Colors.panelText)
         g.textLeft("${pad + 1}", x + 9f, y + h * 0.45f, font(13f), Colors.buttonText)
         val label = if (empty) "EMPTY" else name
@@ -550,8 +567,38 @@ class Meter(var level: () -> Float) : Widget() {
         val l = level()
         val db = if (l <= 1e-5f) -96.0 else 20 * Math.log10(l.toDouble())
         val f = ((db + 48) / 48).coerceIn(0.0, 1.0).toFloat()
-        val c = if (f > 0.94f) Colors.ledOn else if (f > 0.75f) Color(0xE0A030) else Color(0x4FB04F)
+        val c = if (f > 0.94f) Colors.pink else if (f > 0.75f) Colors.yellow else Colors.teal
         if (f > 0f) g.roundRect(x + 3, y + 3, (w - 6) * f, h - 6, 2f, c)
+    }
+}
+
+/** A part's switch in the mix: a power dot, its name and a slim level meter, like a rack device header. */
+class PartToggle(var text: String, private val level: () -> Float, override val tooltip: String?, private val onClick: () -> Unit) : Widget() {
+    var on = true
+    private var down = false
+
+    override fun paint(g: Graphics2D) {
+        g.roundRect(x + 1.5f, y + 1.5f, w - 3, h - 3, 4f, if (down) Colors.buttonPressed else Color(0x252525), Color(0x333333))
+        g.dot(x + 10f, y + h / 2, 3.6f, if (on) Colors.accent else Color(0x555555))
+        g.textLeft(text, x + 17f, y + h / 2 + 4f, font(10f), if (on) Colors.ink else Colors.inkMuted)
+        // The meter: teal, yellow near the top, pink at the clip.
+        val mx = x + w - 8f
+        val mh = h - 10f
+        g.roundRect(mx, y + 5f, 3.5f, mh, 1.5f, Color(0x161616))
+        val l = level()
+        val db = if (l <= 1e-5f) -96.0 else 20 * Math.log10(l.toDouble())
+        val f = ((db + 48) / 48).coerceIn(0.0, 1.0).toFloat()
+        if (f > 0f) g.roundRect(mx, y + 5f + mh * (1f - f), 3.5f, mh * f, 1.5f, if (f > 0.94f) Colors.pink else if (f > 0.75f) Colors.yellow else Colors.teal)
+    }
+
+    override fun press(p: Press): Boolean {
+        down = true
+        return true
+    }
+
+    override fun release(px: Float, py: Float) {
+        if (down && contains(px, py)) onClick()
+        down = false
     }
 }
 

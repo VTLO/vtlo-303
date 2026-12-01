@@ -190,7 +190,7 @@ class SamplerScreen(host: ScreenHost, private val engine: SamplerEngine) : Instr
             gravity = Gravity.CENTER
             setPadding(dpi(12), dpi(2), dpi(12), dpi(2))
             background = GradientDrawable().apply {
-                setColor(0xFF0E0C0B.toInt()); cornerRadius = dpi(6).toFloat()
+                setColor(Palette.display); cornerRadius = dpi(6).toFloat()
                 setStroke(dpi(1), Palette.knobRim)
             }
             contentDescription = "Tempo"

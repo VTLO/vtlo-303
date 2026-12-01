@@ -16,17 +16,17 @@ import kotlin.math.min
 
 /** Colours of the pad deck: a cream controller body with dark rubber pads and APC-style LEDs. */
 object DeckColors {
-    val body = Color.parseColor("#E9E6DE")
-    val bodyShade = Color.parseColor("#D6D2C8")
-    val bodyEdge = Color.parseColor("#B9B4A8")
-    val navy = Color.parseColor("#1E2B73")
-    val logoRed = Color.parseColor("#D8202F")
-    val copper = Color.parseColor("#C9A27C")
+    val body = Color.parseColor("#2C2C2C")
+    val bodyShade = Color.parseColor("#242424")
+    val bodyEdge = Color.parseColor("#434343")
+    val navy = Color.parseColor("#161616")
+    val logoRed = Color.parseColor("#F2487F")
+    val copper = Color.parseColor("#FF9F2E")
     val padTop = Color.parseColor("#3E3E45")
     val padBottom = Color.parseColor("#232328")
     val padEdge = Color.parseColor("#5C5C64")
-    val stored = Color.parseColor("#FFB000")
-    val playing = Color.parseColor("#35E26B")
+    val stored = Color.parseColor("#FF9F2E")
+    val playing = Color.parseColor("#22C7D2")
     val recording = Color.parseColor("#FF3B30")
     val label = Color.parseColor("#E8E4DE")
     val labelDim = Color.parseColor("#8C8C94")
@@ -166,9 +166,9 @@ class DeckBadgeView(context: Context) : View(context) {
         typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD_ITALIC); textSkewX = -0.2f
     }
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = DeckColors.copper; strokeWidth = dp(1f); style = Paint.Style.STROKE }
-    private val vtlo = textPaint(Color.parseColor("#141414"), sp(11f)).apply { textAlign = Paint.Align.LEFT }
+    private val vtlo = textPaint(Palette.ink, sp(11f)).apply { textAlign = Paint.Align.LEFT }
     private val mod = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#5B5750"); typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.ITALIC); textSize = sp(11f)
+        color = Palette.inkMuted; typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.ITALIC); textSize = sp(11f)
     }
 
     init {
@@ -222,7 +222,7 @@ class LoopBarView(context: Context) : View(context) {
     private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#2B2B31") }
     private val tick = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#6A6A72"); strokeWidth = dp(1f) }
     private val head = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val label = textPaint(Color.parseColor("#5B5750"), sp(9f)).apply { textAlign = Paint.Align.RIGHT }
+    private val label = textPaint(Palette.inkMuted, sp(9f)).apply { textAlign = Paint.Align.RIGHT }
     private val rect = RectF()
     private val done = RectF()
 

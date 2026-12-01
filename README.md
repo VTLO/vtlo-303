@@ -21,6 +21,25 @@ desktop app**; the **browser** version is the TB-303 bass line synth with the tw
 the ready-made builds from the [latest release](../../releases/latest) or from
 [`downloads/`](downloads/).
 
+## Interface
+
+The apps share one look, built to read like a rack of devices in a DAW: neutral dark greys, **orange** for what is on or selected,
+**teal** for values and the playhead, **pink** for emphasis (an accented hit, a clip) and a periwinkle for audio.
+Flat surfaces and thin edges, every panel with a title bar and a power dot, knobs with a value arc and the number underneath.
+
+- **Level meters**: each instrument's switch in the top bar carries a slim meter (teal, yellow near the top, pink at the clip),
+  so you can see who is loud while you set the gain.
+- **Filter display** on WOBBLE: the 24 dB low-pass over a logarithmic frequency axis, with the closed (orange) and open (pink)
+  positions and the live curve (teal) sweeping with the LFO on the beat, cutoff handles included.
+- **Live bar**: SET loads a set, the scene pads 1-4 switch every instrument together.
+
+<p align="center">
+  <img src="assets/screens/wobble.png" width="49%" alt="WOBBLE page: knobs, sequencer, live filter display">
+  <img src="assets/screens/drums2.png" width="49%" alt="DRUMS 2 page with the sample-pack kits">
+  <img src="assets/screens/fx.png" width="49%" alt="FX page: six effects as rack devices">
+  <img src="assets/screens/deck-drums.png" width="49%" alt="DRUMS 1 with the 16-pad deck open">
+</p>
+
 ## TB-303 processing unit
 > [!IMPORTANT]
 > **How the original machine thinks, and where each part lives in this code.** The TB-303 is a

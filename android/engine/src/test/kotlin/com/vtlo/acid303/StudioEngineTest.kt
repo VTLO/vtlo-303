@@ -286,4 +286,35 @@ class StudioEngineTest {
         repeat(20) { s.render(buf, 512); peak = maxOf(peak, buf.maxOf { abs(it) }) }
         assertTrue("a wobble pad sounds without the sequencer", peak > 0.02f)
     }
+
+    @Test
+    fun partLevelsFollowWhatEachPartPlaysAndFallBack() {
+        val s = studio()
+        s.partOf(s.bass).on = false; s.partOf(s.sampler).on = false; s.partOf(s.drums2).on = false
+        s.drums.bank.toggle(0, 0, 0)
+        s.drums.bank.toggle(0, 0, 8)
+        s.play()
+        val buf = FloatArray(1024)
+        var peak = 0f
+        repeat(60) { s.render(buf, 512); peak = maxOf(peak, s.partOf(s.drums).level) }
+        assertTrue("the drums part meter moves", peak > 0.05f)
+        assertEquals(0f, s.partOf(s.bass2).level, 1e-6f) // an empty part stays at zero
+        s.stop()
+        repeat(200) { s.render(buf, 512) }
+        assertTrue("the meter falls back once the part is silent", s.partOf(s.drums).level < 0.01f)
+    }
+
+    @Test
+    fun theWobbleFilterReportsWhereTheLfoIs() {
+        val s = studio()
+        s.wobble.bank.setStep(0, 0, com.vtlo.acid303.dsp.PatternBank.pack(29, true, false, false))
+        s.wobble.set(Param.WOB_RATE, 4f / 8f)
+        s.play()
+        val buf = FloatArray(1024)
+        var lo = 1f
+        var hi = 0f
+        repeat(200) { s.render(buf, 512); val v = s.wobble.wobbleOpen; lo = minOf(lo, v); hi = maxOf(hi, v) }
+        assertTrue("the LFO sweeps from open to closed ($lo..$hi)", hi > 0.9f && lo < 0.1f)
+        assertEquals(1f, s.bass.wobbleOpen, 0f) // a TB-303 has no wobble: always open
+    }
 }

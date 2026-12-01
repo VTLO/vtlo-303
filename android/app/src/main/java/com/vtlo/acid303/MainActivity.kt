@@ -211,7 +211,7 @@ class MainActivity : Activity(), ScreenHost {
         }
         if (oneRow) first.addView(View(this), LinearLayout.LayoutParams(0, 1, 0.3f))
         app.engine.parts.forEachIndexed { i, part ->
-            val b = PadButton(this, PART_NAMES[i]).apply {
+            val b = PadButton(this, PART_NAMES[i], pill = true).apply {
                 setOnClickListener {
                     part.on = !part.on
                     refreshStrip()

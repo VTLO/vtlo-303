@@ -47,20 +47,21 @@ class GridStepCell(context: Context, val step: Int) : View(context) {
         rect.set(inset, inset, width - inset, height - inset)
         val r = dp(4f)
         fill.color = when {
-            accent -> Palette.red
-            on -> Palette.knobBody
-            isPressed -> Palette.panelEdge
-            (step / 4) % 2 == 0 -> Palette.panel
-            else -> Palette.panelShade
+            accent -> Palette.pink
+            on -> Palette.accent
+            isPressed -> Palette.buttonDarkPressed
+            (step / 4) % 2 == 0 -> Color.parseColor("#383838")
+            else -> Color.parseColor("#2F2F2F")
         }
-        if (!inLength) fill.alpha = 90
+        fill.alpha = if (inLength) 255 else 70
         canvas.drawRoundRect(rect, r, r, fill)
-        border.color = if (playing) Palette.ledOn else Palette.panelEdge
-        border.strokeWidth = dp(if (playing) 2.5f else 1f)
-        canvas.drawRoundRect(rect, r, r, border)
-        if (on) {
-            dot.color = if (playing) Palette.ledOn else if (accent) Color.WHITE else Palette.ledOff
-            canvas.drawCircle(width / 2f, height / 2f, min(width, height) * 0.12f, dot)
+        if (playing) {
+            fill.color = Palette.teal
+            fill.alpha = if (on) 120 else 55
+            canvas.drawRoundRect(rect, r, r, fill)
+            border.color = Palette.teal
+            border.strokeWidth = dp(1.6f)
+            canvas.drawRoundRect(rect, r, r, border)
         }
     }
 
@@ -106,7 +107,7 @@ class StepRuler(context: Context) : View(context) {
         val y = height / 2f
         for (i in 0 until 16) {
             val cx = (i + 0.5f) * w
-            led.color = if (i == current) Palette.ledOn else Palette.ledOff
+            led.color = if (i == current) Palette.teal else Color.parseColor("#3A3A3A")
             canvas.drawCircle(cx - dp(7f), y, dp(3f), led)
             num.color = if (i < length) Palette.ink else Palette.panelEdge
             canvas.drawText((i + 1).toString(), cx + dp(4f), y + num.textSize * 0.35f, num)
@@ -154,13 +155,13 @@ class TrackButton(context: Context) : View(context) {
         val inset = dp(1.5f)
         rect.set(inset, inset, width - inset, height - inset)
         val r = dp(4f)
-        bg.color = if (isPressed) Palette.buttonDarkPressed else Palette.buttonDark
+        bg.color = if (isPressed || lit) Palette.buttonDarkPressed else Palette.buttonDark
         canvas.drawRoundRect(rect, r, r, bg)
-        border.color = if (selectedTrack) Palette.ledOn else Palette.panelEdge
-        border.strokeWidth = dp(if (selectedTrack) 2.5f else 1f)
+        border.color = if (selectedTrack) Palette.accent else Color.parseColor("#242424")
+        border.strokeWidth = dp(if (selectedTrack) 2.2f else 1f)
         canvas.drawRoundRect(rect, r, r, border)
         val cy = height / 2f
-        led.color = if (lit) Palette.ledOn else Palette.ledOff
+        led.color = if (lit) Palette.teal else Color.parseColor("#555555")
         canvas.drawCircle(dp(10f), cy, dp(3.5f), led)
         label.textSize = min(sp(12f), height * 0.45f)
         canvas.drawText(name, dp(18f), cy + label.textSize * 0.36f, label)

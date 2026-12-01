@@ -53,9 +53,9 @@ class WaveformView(context: Context) : View(context) {
 
     private var dragging = 0 // 0 none, 1 start, 2 end
 
-    private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0E0C0B.toInt() }
-    private val wave = Paint().apply { color = Palette.panelText; strokeWidth = 1f }
-    private val waveDim = Paint().apply { color = Palette.knobRim; strokeWidth = 1f }
+    private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Palette.display }
+    private val wave = Paint().apply { color = Palette.audio; strokeWidth = 1f }
+    private val waveDim = Paint().apply { color = 0xFF4A4880.toInt(); strokeWidth = 1f }
     private val shade = Paint().apply { color = 0x99000000.toInt() }
     private val marker = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Palette.ledOn; strokeWidth = dp(2f) }
     private val head = Paint().apply { color = Palette.keyWhite; strokeWidth = dp(1.5f) }
@@ -295,7 +295,7 @@ class LevelMeter(context: Context) : View(context) {
             }
         }
 
-    private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0E0C0B.toInt() }
+    private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Palette.display }
     private val bar = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
 
@@ -310,7 +310,7 @@ class LevelMeter(context: Context) : View(context) {
         // dB scale: -48 dB .. 0 dB across the width.
         val db = if (level <= 1e-5f) -96.0 else 20 * Math.log10(level.toDouble())
         val f = ((db + 48) / 48).coerceIn(0.0, 1.0).toFloat()
-        bar.color = if (f > 0.94f) Palette.ledOn else if (f > 0.75f) 0xFFE0A030.toInt() else 0xFF4FB04F.toInt()
+        bar.color = if (f > 0.94f) Palette.pink else if (f > 0.75f) Palette.yellow else Palette.teal
         val pad = dp(3f)
         rect.set(pad, pad, pad + (width - 2 * pad) * f, height - pad)
         canvas.drawRoundRect(rect, r / 2, r / 2, bar)

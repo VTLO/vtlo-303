@@ -12,17 +12,17 @@ import java.awt.geom.RoundRectangle2D
 
 /** Colours of the pad deck: a cream controller body with dark rubber pads and APC-style LEDs. */
 object DeckColors {
-    val body = Color(0xE9E6DE)
-    val bodyShade = Color(0xD6D2C8)
-    val bodyEdge = Color(0xB9B4A8)
-    val navy = Color(0x1E2B73)
-    val logoRed = Color(0xD8202F)
-    val copper = Color(0xC9A27C)
+    val body = Color(0x2C2C2C)
+    val bodyShade = Color(0x242424)
+    val bodyEdge = Color(0x434343)
+    val navy = Color(0x161616)
+    val logoRed = Color(0xF2487F)
+    val copper = Color(0xFF9F2E)
     val padTop = Color(0x3E3E45)
     val padBottom = Color(0x232328)
     val padEdge = Color(0x5C5C64)
-    val stored = Color(0xFFB000)
-    val playing = Color(0x35E26B)
+    val stored = Color(0xFF9F2E)
+    val playing = Color(0x22C7D2)
     val recording = Color(0xFF3B30)
     val label = Color(0xE8E4DE)
     val labelDim = Color(0x8C8C94)
@@ -82,11 +82,11 @@ class DeckBadge : Widget() {
         g.draw(Line2D.Float(right - 9f, bottom, right, bottom))
         val base = (top + bottom) / 2f + 4.5f
         g.font = font(11f)
-        g.color = Color(0x141414)
+        g.color = Colors.ink
         g.drawString("VTLO", left + 12f, base)
         val vtloW = g.fontMetrics.stringWidth("VTLO ")
         g.font = Font(Font.SANS_SERIF, Font.ITALIC, 1).deriveFont(11f)
-        g.color = Color(0x5B5750)
+        g.color = Colors.inkMuted
         g.drawString("Mod. V2.0", left + 12f + vtloW, base)
     }
 
@@ -117,7 +117,7 @@ class LoopBar : Widget() {
         g.stroke = BasicStroke(1f)
         for (i in 1 until bars) g.draw(Line2D.Float(x + tw * i / bars, y + 2f, x + tw * i / bars, y + h - 2f))
         val bar = if (position >= 0f) 1 + (position * bars).toInt().coerceIn(0, bars - 1) else 0
-        g.textRight(if (bar > 0) "BAR $bar/$bars" else "$bars BARS", x + w, y + h - 3f, font(9.5f), Color(0x5B5750))
+        g.textRight(if (bar > 0) "BAR $bar/$bars" else "$bars BARS", x + w, y + h - 3f, font(9.5f), Colors.inkMuted)
     }
 
     private fun Graphics2D.textRight(text: String, right: Float, baseline: Float, f: Font, c: Color) {

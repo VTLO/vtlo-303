@@ -390,36 +390,19 @@ class GuideVideo(private val window: StudioWindow, private val studio: Studio, p
         click(91.0) { fxToggle(0) } // beat repeat on: a stutter
         click(92.6) { fxToggle(0) } // and off
 
-        // ── 7. WOBBLE: round waves and a filter LFO locked to the beat ──
-        caption(93.4, "WOBBLE: a bass synth for dubstep and drum and bass. Round waves, a filter LFO locked to the tempo")
-        click(94.0) { tab("WOBBLE") }
-        at(94.4) { GuideMusic.wobble(studio); showPage("WOBBLE") }
-        caption(97.4, "RATE picks the note division: the wobble speeds up")
-        turn(98.2, 1.4, -45f, "RATE")
-        caption(100.8, "DEPTH: how far the filter closes")
-        turn(101.6, 1.4, 55f, "DEPTH")
-        turn(103.4, 1.2, -55f, "DEPTH")
-        caption(105.0, "Four oscillator shapes and five LFO shapes")
-        click(105.6) { pad("ROUND SQ") }
-        click(107.0) { pad("LFO SINE") }
-
-        // ── 8. DRUMS 2 and the rest ──
-        caption(108.6, "DRUMS 2 runs sample-pack kits: frenchcore, hardtek, drum and bass, bass hits")
-        click(109.0) { tab("DRUMS 2") }
-        at(109.4) { GuideMusic.tribal(studio); showPage("DRUMS 2") }
-        click(111.0) { pad("HTK") }
-        click(112.4) { pad("DNB") }
-        click(113.8) { pad("FRC") }
-        caption(115.0, "Six instruments, one tempo: BASS 1 and the SAMPLER join in")
-        click(115.4) { tab("BASS 1") }
-        at(115.8) { GuideMusic.sub(studio); showPage("BASS 1") }
-        click(117.0) { tab("SAMPLER") }
-        at(117.4) { GuideMusic.shimmer(studio); showPage("SAMPLER") }
-        caption(118.8, "EXPORT renders any loop to WAV. Windows, Linux, Android and web")
+        // ── 7. The rest of the studio ──
+        caption(93.4, "One tempo for every screen: BASS 1, DRUMS 2 and the SAMPLER join the mix")
+        click(94.0) { tab("BASS 1") }
+        at(94.4) { GuideMusic.sub(studio); showPage("BASS 1") }
+        click(95.6) { tab("DRUMS 2") }
+        at(96.0) { GuideMusic.tribal(studio); showPage("DRUMS 2") }
+        click(97.2) { tab("SAMPLER") }
+        at(97.6) { GuideMusic.shimmer(studio); showPage("SAMPLER") }
+        caption(99.0, "EXPORT renders any loop to WAV. Windows, Linux, Android and web")
     }
 
-    private var endAt = 122.6
-    private var totalSeconds = 125.1
+    private var endAt = 104.0
+    private var totalSeconds = 106.5
 
     /** Full-screen cards: title, part cards (drawn over the app, fading in and out). */
     private class Card(val from: Double, val to: Double, val title: String, val sub: String, val line: String)

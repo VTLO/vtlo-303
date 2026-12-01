@@ -164,8 +164,9 @@ body {
 }
 
 .guide-tabs button.on {
-  background: #d8202f;
-  border-color: #d8202f;
+  background: #ff9f2e;
+  border-color: #ff9f2e;
+  color: #141414;
 }
 
 @media (max-height: 640px) {

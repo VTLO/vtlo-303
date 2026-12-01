@@ -215,8 +215,8 @@ class GuideOverlay(val pages: List<GuidePage>, private val animate: Boolean = tr
         val nextW = 132f
         nextRect = floatArrayOf(cx + cw - pad - nextW, by, nextW, buttonH)
         val pulse = if (animate && isLast) 0.5f + 0.5f * sin(t * 4f) else 0f
-        pen.fillRound(nextRect[0], by, nextW, buttonH, 8f, fade(mix(RED, 0xFFFF6A50.toInt(), pulse), open))
-        pen.text(if (isLast) "C'EST PARTI" else "SUIVANT", nextRect[0] + nextW / 2f, by + buttonH * 0.66f, 13f, fade(WHITE, open), true, 0)
+        pen.fillRound(nextRect[0], by, nextW, buttonH, 8f, fade(mix(RED, 0xFFFFC070.toInt(), pulse), open))
+        pen.text(if (isLast) "C'EST PARTI" else "SUIVANT", nextRect[0] + nextW / 2f, by + buttonH * 0.66f, 13f, fade(0xFF141414.toInt(), open), true, 0)
 
         if (!isLast) {
             skipRect = floatArrayOf(cx + pad, by, 92f, buttonH)
@@ -268,9 +268,9 @@ class GuideOverlay(val pages: List<GuidePage>, private val animate: Boolean = tr
                 val tx = mx - (tabW + 4f) * labels.size / 2f
                 for (i in labels.indices) {
                     val on = i == phase
-                    pen.fillRound(tx + i * (tabW + 4f), y + 12f, tabW, 24f, 6f, fade(if (on) PANEL else 0xFF3A3632.toInt(), a))
+                    pen.fillRound(tx + i * (tabW + 4f), y + 12f, tabW, 24f, 6f, fade(if (on) PANEL else 0xFF3A3A3A.toInt(), a))
                     if (on) pen.strokeRound(tx + i * (tabW + 4f), y + 12f, tabW, 24f, 6f, fade(RED, a), 2f)
-                    pen.text(labels[i], tx + i * (tabW + 4f) + tabW / 2f, y + 28f, 10f, fade(if (on) 0xFF1A1816.toInt() else BODY, a), true, 0)
+                    pen.text(labels[i], tx + i * (tabW + 4f) + tabW / 2f, y + 28f, 10f, fade(if (on) 0xFF1B1B1B.toInt() else BODY, a), true, 0)
                 }
                 // A screen sliding in from the right, with a swiping finger.
                 val sw = min(w - 40f, 300f)
@@ -280,9 +280,9 @@ class GuideOverlay(val pages: List<GuidePage>, private val animate: Boolean = tr
                 pen.fillRound(sx, y + 44f, sw, sh, 6f, fade(PANEL, a * 0.35f))
                 val incoming = sx + (1f - move) * sw * 0.6f
                 pen.fillRound(incoming, y + 44f, sw * (0.4f + 0.6f * move), sh, 6f, fade(PANEL, a))
-                pen.text(labels[phase], incoming + 10f, y + 62f, 11f, fade(0xFF1A1816.toInt(), a), true, -1)
+                pen.text(labels[phase], incoming + 10f, y + 62f, 11f, fade(0xFF1B1B1B.toInt(), a), true, -1)
                 for (k in 0 until 6) {
-                    pen.fillCircle(incoming + 18f + k * 22f, y + 44f + sh * 0.65f, 6f, fade(0xFF4A4540.toInt(), a))
+                    pen.fillCircle(incoming + 18f + k * 22f, y + 44f + sh * 0.65f, 6f, fade(0xFF4A4A4A.toInt(), a))
                 }
                 val fx = sx + sw * (0.85f - 0.6f * move)
                 pen.fillCircle(fx, y + 44f + sh * 0.5f, 10f, fade(0x88FFFFFF.toInt(), a * (1f - move * 0.6f)))
@@ -290,9 +290,9 @@ class GuideOverlay(val pages: List<GuidePage>, private val animate: Boolean = tr
             GuideArt.RUN -> {
                 val playing = (t % 4f) < 3f
                 val bx = mx - 150f
-                pen.fillRound(bx, my - 24f, 96f, 48f, 8f, fade(0xFF2E2C2A.toInt(), a))
+                pen.fillRound(bx, my - 24f, 96f, 48f, 8f, fade(0xFF2E2E2E.toInt(), a))
                 pen.strokeRound(bx, my - 24f, 96f, 48f, 8f, fade(EDGE, a), 1.5f)
-                pen.fillCircle(bx + 48f, my - 10f, 4f, fade(if (playing) LED else 0xFF5A1A14.toInt(), a))
+                pen.fillCircle(bx + 48f, my - 10f, 4f, fade(if (playing) LED else 0xFF1B4A4D.toInt(), a))
                 pen.text(if (playing) "STOP" else "RUN", bx + 48f, my + 14f, 12f, fade(WHITE, a), true, 0)
                 val step = (t * 8f).toInt() % 16
                 val lx = mx - 36f
@@ -300,7 +300,7 @@ class GuideOverlay(val pages: List<GuidePage>, private val animate: Boolean = tr
                     val col = i % 8
                     val row = i / 8
                     val on = playing && i == step
-                    pen.fillCircle(lx + col * 22f, my - 11f + row * 22f, 6f, fade(if (on) LED else 0xFF4A4540.toInt(), a))
+                    pen.fillCircle(lx + col * 22f, my - 11f + row * 22f, 6f, fade(if (on) LED else 0xFF4A4A4A.toInt(), a))
                 }
             }
             GuideArt.STEPS -> {
@@ -312,7 +312,7 @@ class GuideOverlay(val pages: List<GuidePage>, private val animate: Boolean = tr
                 for (i in 0 until 16) {
                     val on = pattern[i] == 1 && i < shown
                     val sx = gx + i * (cell + 2f)
-                    pen.fillRound(sx, my - cell / 2f, cell, cell, 4f, fade(if (on) PANEL else 0xFF3A3632.toInt(), a))
+                    pen.fillRound(sx, my - cell / 2f, cell, cell, 4f, fade(if (on) PANEL else 0xFF3A3A3A.toInt(), a))
                     if (on && i == play) pen.strokeRound(sx, my - cell / 2f, cell, cell, 4f, fade(RED, a), 2f)
                     if (on) pen.fillCircle(sx + cell / 2f, my - cell / 2f + 6f, 2.5f, fade(LED, a))
                     if (i % 4 == 0) pen.text("${i + 1}", sx + cell / 2f, my + cell / 2f + 14f, 9f, fade(MUTED, a), false, 0)
@@ -330,9 +330,9 @@ class GuideOverlay(val pages: List<GuidePage>, private val animate: Boolean = tr
                 val r = h * 0.28f
                 val v = 0.5f + 0.42f * sin(t * 1.6f)
                 val kx = mx - 40f
-                pen.arc(kx, my, r + 6f, 135f, 270f, fade(0xFF3A3632.toInt(), a), 4f)
+                pen.arc(kx, my, r + 6f, 135f, 270f, fade(0xFF3A3A3A.toInt(), a), 4f)
                 pen.arc(kx, my, r + 6f, 135f, 270f * v, fade(RED, a), 4f)
-                pen.fillCircle(kx, my, r, fade(0xFF1E1C1A.toInt(), a))
+                pen.fillCircle(kx, my, r, fade(0xFF1C1C1C.toInt(), a))
                 pen.strokeCircle(kx, my, r, fade(EDGE, a), 2f)
                 val ang = Math.toRadians((135f + 270f * v).toDouble())
                 pen.line(kx + (r * 0.3f * cos(ang)).toFloat(), my + (r * 0.3f * sin(ang)).toFloat(),
@@ -368,12 +368,12 @@ class GuideOverlay(val pages: List<GuidePage>, private val animate: Boolean = tr
                     val c = i % 4
                     val r = i / 4
                     pen.fillRound(px0 + c * (pw + 6f), my - pw - 3f + r * (pw + 6f), pw, pw, 5f,
-                        fade(if (sel) PANEL else 0xFF3A3632.toInt(), a))
+                        fade(if (sel) PANEL else 0xFF3A3A3A.toInt(), a))
                     if (sel) pen.strokeRound(px0 + c * (pw + 6f), my - pw - 3f + r * (pw + 6f), pw, pw, 5f, fade(RED, a), 2f)
                 }
                 val wx = mx + 10f
                 val ww = min(150f, x + w - wx - 12f)
-                pen.fillCircle(wx + 8f, y + 18f, 5f, fade(if (rec && (t * 2f).toInt() % 2 == 0) LED else 0xFF5A1A14.toInt(), a))
+                pen.fillCircle(wx + 8f, y + 18f, 5f, fade(if (rec && (t * 2f).toInt() % 2 == 0) LED else 0xFF1B4A4D.toInt(), a))
                 pen.text("REC", wx + 18f, y + 22f, 10f, fade(BODY, a), true, -1)
                 val drawn = if (rec) (t % 3f) / 2f else 1f
                 val n = 48
@@ -396,20 +396,20 @@ class GuideOverlay(val pages: List<GuidePage>, private val animate: Boolean = tr
                     val py = gy + (3 - row) * (cell + 4f)
                     val hit = i == taps[step]
                     val kept = taps.indexOf(i) in 0 until step
-                    pen.fillRound(px, py, cell, cell, 4f, fade(if (hit) 0xFF35E26B.toInt() else 0xFF2E2C30.toInt(), a))
-                    pen.strokeRound(px, py, cell, cell, 4f, fade(if (kept && !hit) 0xFFFFB000.toInt() else 0xFF57504A.toInt(), a), if (kept && !hit) 2f else 1f)
+                    pen.fillRound(px, py, cell, cell, 4f, fade(if (hit) 0xFF22C7D2.toInt() else 0xFF2E2E2E.toInt(), a))
+                    pen.strokeRound(px, py, cell, cell, 4f, fade(if (kept && !hit) 0xFFFF9F2E.toInt() else 0xFF444444.toInt(), a), if (kept && !hit) 2f else 1f)
                 }
                 val rx = gx + 4 * (cell + 4f) + 24f
                 val rw = min(120f, x + w - rx - 14f)
                 if (rw > 40f) {
-                    pen.fillRound(rx, gy, 56f, 26f, 6f, fade(0xFF2E2C2A.toInt(), a))
-                    pen.fillCircle(rx + 12f, gy + 13f, 4f, fade(if ((t * 2f).toInt() % 2 == 0) LED else 0xFF5A1A14.toInt(), a))
+                    pen.fillRound(rx, gy, 56f, 26f, 6f, fade(0xFF2E2E2E.toInt(), a))
+                    pen.fillCircle(rx + 12f, gy + 13f, 4f, fade(if ((t * 2f).toInt() % 2 == 0) LED else 0xFF1B4A4D.toInt(), a))
                     pen.text("REC", rx + 34f, gy + 17f, 10f, fade(WHITE, a), true, 0)
                     pen.text("8 BARS", rx, gy + 46f, 10f, fade(BODY, a), true, -1)
                     pen.fillRound(rx, gy + 56f, rw, 8f, 3f, fade(0xFF2B2B31.toInt(), a))
                     val prog = (t / 6f) % 1f
-                    pen.fillRound(rx, gy + 56f, max(4f, rw * prog), 8f, 3f, fade(0xFF35E26B.toInt(), a * 0.6f))
-                    pen.fillRound(rx + rw * prog - 1.5f, gy + 53f, 3f, 14f, 1f, fade(0xFF35E26B.toInt(), a))
+                    pen.fillRound(rx, gy + 56f, max(4f, rw * prog), 8f, 3f, fade(0xFF22C7D2.toInt(), a * 0.6f))
+                    pen.fillRound(rx + rw * prog - 1.5f, gy + 53f, 3f, 14f, 1f, fade(0xFF22C7D2.toInt(), a))
                 }
             }
             GuideArt.FX -> {
@@ -423,9 +423,9 @@ class GuideOverlay(val pages: List<GuidePage>, private val animate: Boolean = tr
                 for (i in 0 until n) {
                     val lit = i in 1..n - 2 && abs(head - i) < 0.5f
                     val bx = x0 + i * (bw + gap)
-                    pen.fillRound(bx, my - 14f, bw, 28f, 6f, fade(if (lit) 0xFF2E2C2A.toInt() else PANEL, a))
+                    pen.fillRound(bx, my - 14f, bw, 28f, 6f, fade(if (lit) 0xFF2E2E2E.toInt() else PANEL, a))
                     if (lit) pen.strokeRound(bx, my - 14f, bw, 28f, 6f, fade(RED, a), 2f)
-                    pen.text(names[i], bx + bw / 2f, my + 4f, 9f, fade(if (lit) WHITE else 0xFF1A1816.toInt(), a), true, 0)
+                    pen.text(names[i], bx + bw / 2f, my + 4f, 9f, fade(if (lit) WHITE else 0xFF1B1B1B.toInt(), a), true, 0)
                     if (i < n - 1) pen.line(bx + bw + 2f, my, bx + bw + gap - 2f, my, fade(EDGE, a), 2f)
                 }
                 val px = x0 + head * (bw + gap) + bw / 2f
@@ -445,15 +445,15 @@ class GuideOverlay(val pages: List<GuidePage>, private val animate: Boolean = tr
     }
 
     private companion object {
-        const val CARD = 0xFF26231F.toInt()
-        const val STAGE = 0xFF1A1816.toInt()
-        const val EDGE = 0xFF57504A.toInt()
-        const val TITLE = 0xFFFF4A3A.toInt()
-        const val BODY = 0xFFE8E2D8.toInt()
-        const val MUTED = 0xFFA39B91.toInt()
-        const val RED = 0xFFE8231B.toInt()
-        const val LED = 0xFFFF3B2A.toInt()
-        const val PANEL = 0xFFD9D4CA.toInt()
+        const val CARD = 0xFF2A2A2A.toInt()
+        const val STAGE = 0xFF1B1B1B.toInt()
+        const val EDGE = 0xFF444444.toInt()
+        const val TITLE = 0xFFFF9F2E.toInt()
+        const val BODY = 0xFFD4D4D4.toInt()
+        const val MUTED = 0xFF8A8A8A.toInt()
+        const val RED = 0xFFFF9F2E.toInt()
+        const val LED = 0xFF22C7D2.toInt()
+        const val PANEL = 0xFFFF9F2E.toInt()
         const val WHITE = 0xFFFFFFFF.toInt()
 
         fun ease(x: Float) = 1f - (1f - x) * (1f - x) * (1f - x)

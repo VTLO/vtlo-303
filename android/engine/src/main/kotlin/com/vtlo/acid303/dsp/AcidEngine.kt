@@ -90,6 +90,9 @@ class AcidEngine(val sampleRate: Int, val wobble: Boolean = false) : SequencerEn
     private val voice: SynthVoice = if (wobble) WobbleVoice(fs) else Voice303(fs)
     private val wobbleVoice = voice as? WobbleVoice
 
+    /** How open the wobble filter is right now (1 open, 0 closed): the LFO as last rendered. 1 on a TB-303. */
+    val wobbleOpen: Float get() = wobbleVoice?.lfoLevel ?: 1f
+
     // A second voice for notes played from the pads, so they never fight with the step sequencer
     // (which silences its voice on every rest step). Rendered only while it can be heard.
     private val padVoice: SynthVoice = if (wobble) WobbleVoice(fs) else Voice303(fs)

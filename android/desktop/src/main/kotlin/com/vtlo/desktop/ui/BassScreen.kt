@@ -111,8 +111,14 @@ class BassScreen(host: Host, private val number: Int = 1) : Screen(host) {
         }
 
         // Keyboard, step edit, pattern, utility
-        val y3 = t + 318
-        val h3 = 254f
+        // The wobble page spends 126 units of the lower panels on a live view of its filter.
+        val scopeH = if (wobble) 126f else 0f
+        if (wobble) {
+            add(PanelBox { "FILTER  ·  24 dB LOW-PASS  ·  WOBBLE" }, 8f, t + 318, 984f, scopeH - 8f)
+            add(FilterScope(engine), 16f, t + 318 + 28f, 968f, scopeH - 8f - 36f)
+        }
+        val y3 = t + 318 + scopeH
+        val h3 = 254f - scopeH
         add(PanelBox { "KEYBOARD" }, 8f, y3, 340f, h3)
         keys = add(Keys({ k -> onKey(k) }, { if (!host.playing) engine.previewNoteOff() }), 18f, y3 + 26, 320f, h3 - 36)
 
@@ -261,10 +267,10 @@ class BassScreen(host: Host, private val number: Int = 1) : Screen(host) {
         if (wobble) {
             val shape = (engine.get(Param.SHAPE) * (WobbleVoice.SHAPES.size - 1)).roundToInt()
             wave.text = WobbleVoice.SHAPES[shape]
-            wave.active = shape > 0
+            wave.active = false
             val lfo = (engine.get(Param.WOB_SHAPE) * (WobbleVoice.LFO_SHAPES.size - 1)).roundToInt()
             lfoPad.text = "LFO " + WobbleVoice.LFO_SHAPES[lfo]
-            lfoPad.active = lfo > 0
+            lfoPad.active = false
         } else {
             val sq = engine.get(Param.WAVEFORM) >= 0.5f
             wave.text = if (sq) "SQUARE" else "SAW"

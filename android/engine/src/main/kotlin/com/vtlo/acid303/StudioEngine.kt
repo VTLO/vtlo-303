@@ -62,6 +62,9 @@ class StudioEngine(
         val getSwing: () -> Float, val setSwing: (Float) -> Unit,
     ) {
         @Volatile var on = true
+
+        /** The part's recent output peak (linear, 0..1+), decaying over about a third of a second: for level meters. */
+        @Volatile var level = 0f
         val loop = PadLoop()
         internal var buf = FloatArray(0)
         internal var lastBassPad = -1
@@ -238,13 +241,19 @@ class StudioEngine(
             var g = p.gain
             val b = p.buf
             var i = 0
+            var peak = 0f
             for (f in 0 until frames) {
                 g = target + partFade * (g - target)
-                out[i] += (b[i] * g * MIX_TRIM).toFloat()
-                out[i + 1] += (b[i + 1] * g * MIX_TRIM).toFloat()
+                val l = (b[i] * g * MIX_TRIM).toFloat()
+                val r = (b[i + 1] * g * MIX_TRIM).toFloat()
+                out[i] += l
+                out[i + 1] += r
+                val m = max(kotlin.math.abs(l), kotlin.math.abs(r))
+                if (m > peak) peak = m
                 i += 2
             }
             p.gain = g
+            p.level = max(peak, p.level * exp(-frames / (0.3 * bass.sampleRate)).toFloat())
         }
         fx.process(out, frames, tempo, blockBeat)
         if (click && running) addClick(out, frames, tempo)

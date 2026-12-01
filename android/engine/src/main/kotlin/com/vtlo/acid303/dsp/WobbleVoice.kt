@@ -49,6 +49,9 @@ class WobbleVoice(private val fs: Double) : SynthVoice {
 
     /** LFO position in cycles, 0..1. */
     var lfoPhase = 0.0
+
+    /** The LFO as last rendered: 1 fully open, 0 fully closed (read by the filter display). */
+    @Volatile var lfoLevel = 1f
     private var squareSmooth = 1.0
     private val squareCoeff = 1.0 - exp(-1.0 / (0.003 * fs))
 
@@ -122,6 +125,7 @@ class WobbleVoice(private val fs: Double) : SynthVoice {
 
         // The swept filter.
         val u = lfo()
+        lfoLevel = u.toFloat()
         lfoPhase += lfoInc
         if (lfoPhase >= 1.0) lfoPhase -= 1.0
         val accentOct = if (accented) 0.8 * accent else 0.0

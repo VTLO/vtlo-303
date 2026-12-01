@@ -10,6 +10,7 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.vtlo.core.ui.Palette
 import com.vtlo.core.ui.DeckBadgeView
 import com.vtlo.core.ui.DeckColors
 import com.vtlo.core.ui.FlowGrid
@@ -106,11 +107,11 @@ class PadDeck(
             textSize = 10f
             letterSpacing = 0.25f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-            setTextColor(Color.parseColor("#C9C4BA"))
+            setTextColor(Palette.ink)
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#2A2826"))
+                setColor(Palette.buttonDark)
                 cornerRadius = context.dpi(6).toFloat()
-                setStroke(context.dpi(1), Color.parseColor("#44413D"))
+                setStroke(context.dpi(1), Palette.panelEdge)
             }
             isClickable = true
             isFocusable = true

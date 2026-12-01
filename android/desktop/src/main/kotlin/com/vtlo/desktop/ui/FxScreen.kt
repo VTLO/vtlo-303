@@ -36,7 +36,7 @@ class FxScreen(host: Host) : Screen(host) {
             val x = 8f + (n % 3) * (pw + 9f)
             val y = top + (n / 3) * (ph + 8f)
             add(PanelBox { fx.id.label }, x, y, pw, ph)
-            add(TextBox({ fx.id.blurb }, 9.5f, Colors.panelEdge, bold = false), x + 12f, y + 40f, pw - 24f, 16f)
+            add(TextBox({ fx.id.blurb }, 9.5f, Colors.inkMuted, bold = false), x + 12f, y + 40f, pw - 24f, 16f)
             syncs[fx] = add(Pad("SYNC", led = true, dark = false,
                 hint = if (fx.alwaysSynced) "${fx.id.label} is always locked to the tempo" else "Lock ${fx.id.label} to the tempo (the rate knob picks a note length)") {
                 if (!fx.alwaysSynced) {

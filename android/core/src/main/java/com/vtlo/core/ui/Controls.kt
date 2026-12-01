@@ -3,6 +3,7 @@ package com.vtlo.core.ui
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.Build
@@ -27,6 +28,8 @@ open class PadButton(
     var text: String,
     private val hasLed: Boolean = false,
     private val dark: Boolean = true,
+    /** A quiet switch: a power dot shows the state instead of filling the button (the mix switches of the top bar). */
+    private val pill: Boolean = false,
 ) : View(context) {
 
     var active = false
@@ -41,10 +44,8 @@ open class PadButton(
     private val rect = RectF()
     private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeWidth = dp(1f); color = Palette.panelEdge
+        style = Paint.Style.STROKE; strokeWidth = dp(1f); color = Color.parseColor("#242424")
     }
-    private val led = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
     private val label = textPaint(if (dark) Palette.buttonText else Palette.ink, sp(12f))
 
     init {
@@ -71,32 +72,31 @@ open class PadButton(
     override fun onDraw(canvas: Canvas) {
         val inset = dp(2f)
         rect.set(inset, inset, width - inset, height - inset)
+        if (pill) {
+            bg.color = if (isPressed) Palette.buttonDarkPressed else Color.parseColor("#252525")
+            canvas.drawRoundRect(rect, dp(4f), dp(4f), bg)
+            canvas.drawRoundRect(rect, dp(4f), dp(4f), edge)
+            bg.color = if (active) Palette.accent else Color.parseColor("#555555")
+            canvas.drawCircle(dp(12f), height / 2f, dp(3.6f), bg)
+            label.color = if (active) Palette.ink else Palette.inkMuted
+            label.textSize = min(sp(11f), (width - dp(24f)) / max(3f, text.length * 0.62f))
+            label.textAlign = Paint.Align.LEFT
+            canvas.drawText(text, dp(20f), height / 2f + label.textSize * 0.35f, label)
+            label.textAlign = Paint.Align.CENTER
+            return
+        }
+        // Flat buttons; what is on is filled with the accent colour and carries dark text.
         bg.color = when {
-            isPressed -> if (dark) Palette.buttonDarkPressed else Palette.panelShade
-            else -> if (dark) Palette.buttonDark else Palette.panel
+            active -> if (isPressed) Color.parseColor("#E08A22") else Palette.accent
+            isPressed -> Palette.buttonDarkPressed
+            dark -> Palette.buttonDark
+            else -> Palette.buttonLight
         }
-        val radius = dp(6f)
+        label.color = if (active) Palette.onAccent else if (dark) Palette.buttonText else Palette.ink
+        val radius = dp(4f)
         canvas.drawRoundRect(rect, radius, radius, bg)
-        canvas.drawRoundRect(rect, radius, radius, edge)
-        var textY = height / 2f + label.textSize * 0.35f
-        if (hasLed) {
-            val lr = dp(4f)
-            val ly = dp(12f)
-            if (active) {
-                glow.color = Palette.ledOn
-                glow.alpha = 70
-                canvas.drawCircle(width / 2f, ly, lr * 2.2f, glow)
-            }
-            led.color = if (active) Palette.ledOn else Palette.ledOff
-            canvas.drawCircle(width / 2f, ly, lr, led)
-            textY += dp(7f)
-        } else if (active) {
-            edge.color = Palette.ledOn
-            edge.strokeWidth = dp(2f)
-            canvas.drawRoundRect(rect, radius, radius, edge)
-            edge.color = Palette.panelEdge
-            edge.strokeWidth = dp(1f)
-        }
+        if (!active) canvas.drawRoundRect(rect, radius, radius, edge)
+        val textY = height / 2f + label.textSize * 0.35f
         label.textSize = min(sp(12f), width / max(4f, text.length * 0.75f))
         canvas.drawText(text, width / 2f, textY, label)
     }
@@ -145,7 +145,7 @@ class StepCell(context: Context, val index: Int) : View(context) {
     private val led = Paint(Paint.ANTI_ALIAS_FLAG)
     private val num = textPaint(Palette.inkMuted, sp(9f))
     private val noteText = textPaint(Palette.ink, sp(13f))
-    private val flag = textPaint(Palette.red, sp(9f))
+    private val flag = textPaint(Palette.accent, sp(9f))
 
     init {
         isClickable = true
@@ -172,21 +172,25 @@ class StepCell(context: Context, val index: Int) : View(context) {
         val inset = dp(2f)
         rect.set(inset, inset, width - inset, height - inset)
         bg.color = when {
-            isPressed -> Palette.panelShade
-            !inLength -> Palette.panelEdge
-            else -> Palette.panel
+            isPressed -> Palette.buttonDarkPressed
+            !inLength -> Color.parseColor("#1F1F1F")
+            gate -> Color.parseColor("#3A3A3A")
+            else -> Color.parseColor("#2C2C2C")
         }
-        val radius = dp(5f)
+        val radius = dp(4f)
         canvas.drawRoundRect(rect, radius, radius, bg)
-        border.color = if (selectedStep) Palette.red else Palette.panelEdge
-        border.strokeWidth = dp(if (selectedStep) 3f else 1f)
+        border.color = if (selectedStep) Palette.accent else Color.parseColor("#242424")
+        border.strokeWidth = dp(if (selectedStep) 2.2f else 1f)
         canvas.drawRoundRect(rect, radius, radius, border)
 
         val cx = width / 2f
-        led.color = if (playing) Palette.ledOn else Palette.ledOff
         // Rows scale with the cell height so short (landscape) cells stay legible.
         val h = height.toFloat()
-        canvas.drawCircle(cx, h * 0.15f, min(dp(4f), h * 0.06f), led)
+        // The playhead: a teal bar along the top edge.
+        if (playing) {
+            led.color = Palette.teal
+            canvas.drawRoundRect(inset, inset, width - inset, inset + dp(4f), dp(2f), dp(2f), led)
+        }
         num.textSize = min(sp(9f), h * 0.14f)
         canvas.drawText((index + 1).toString(), cx, h * 0.38f, num)
 
@@ -196,6 +200,7 @@ class StepCell(context: Context, val index: Int) : View(context) {
         if (gate && (accent || slide)) {
             flag.textSize = min(min(sp(9f), width / 5.5f), h * 0.14f)
             val tag = if (accent && slide) "ACC SLD" else if (accent) "ACC" else "SLD"
+            flag.color = if (accent) Palette.accent else Palette.teal
             canvas.drawText(tag, cx, h - dp(5f), flag)
         }
     }
@@ -295,7 +300,7 @@ class KeyboardView(context: Context) : View(context) {
     private val black = Paint(Paint.ANTI_ALIAS_FLAG)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Palette.panelEdge; strokeWidth = dp(1f) }
     private val mark = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Palette.ledOn }
-    private val keyLabel = textPaint(Palette.inkMuted, sp(10f))
+    private val keyLabel = textPaint(Palette.keyLabel, sp(10f), bold = false)
     private val rect = RectF()
 
     private val whiteKeys = intArrayOf(0, 2, 4, 5, 7, 9, 11, 12)

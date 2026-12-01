@@ -3,6 +3,7 @@ package com.vtlo.desktop.ui
 import com.vtlo.desktop.Studio
 import java.awt.BorderLayout
 import java.awt.Cursor
+import java.awt.Color
 import java.awt.Dimension
 import java.awt.Graphics
 import java.awt.Graphics2D
@@ -77,7 +78,7 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
     private var page = studio.props.getProperty("ui.page")?.toIntOrNull()?.coerceIn(0, PAGE_NAMES.size - 1) ?: 0
     private val strip = ArrayList<Widget>()
     private val tabs = ArrayList<Pad>()
-    private val parts = ArrayList<Pad>()
+    private val parts = ArrayList<PartToggle>()
     private val scenePads = ArrayList<Pad>()
     private var toastText = ""
     private var toastUntil = 0L
@@ -129,7 +130,7 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
             tabs.add(t); strip.add(t)
         }
         PART_NAMES.forEachIndexed { i, name ->
-            val p = Pad(name, hint = "Take ${PAGE_NAMES[i]} in or out of the mix") {
+            val p = PartToggle(name, { studio.engine.parts[i].level }, "Take ${PAGE_NAMES[i]} in or out of the mix (the bar is its level)") {
                 val part = studio.engine.parts[i]
                 part.on = !part.on
                 refreshStrip()
@@ -174,8 +175,8 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
         tabs.forEachIndexed { i, t -> t.active = i == page }
         studio.engine.parts.forEachIndexed { i, part ->
             val name = PART_NAMES[i]
-            parts[i].active = part.on
-            parts[i].text = if (part.on) "$name ON" else "$name OFF"
+            parts[i].on = part.on
+            parts[i].text = name
         }
     }
 
@@ -447,11 +448,16 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
             val saved: AffineTransform = g.transform
             g.translate(ox.toDouble(), oy.toDouble())
             g.scale(scale.toDouble(), scale.toDouble())
+            // The top bar: a slightly lighter band with a hairline under it, across the whole window.
+            g.color = Color(0x1E1E1E)
+            g.fill(java.awt.geom.Rectangle2D.Float(-ox / scale, 0f, width / scale, Screen.TOP))
+            g.color = Color(0x2E2E2E)
+            g.fill(java.awt.geom.Rectangle2D.Float(-ox / scale, Screen.TOP, width / scale, 1f))
             for (w in widgets()) w.paint(g)
             if (System.currentTimeMillis() < toastUntil) {
                 g.font = font(13f)
                 val tw = g.fontMetrics.stringWidth(toastText) + 32f
-                g.roundRect(DW / 2 - tw / 2, DH - 52f, tw, 34f, 17f, java.awt.Color(0x2E2C2A), Colors.panelEdge)
+                g.roundRect(DW / 2 - tw / 2, DH - 52f, tw, 34f, 17f, java.awt.Color(0x2A2A2A), Colors.accent)
                 g.textCentered(toastText, DW / 2, DH - 30f, font(13f), Colors.buttonText)
             }
             guide?.paint(g, -ox / scale, -oy / scale, width / scale, height / scale)
