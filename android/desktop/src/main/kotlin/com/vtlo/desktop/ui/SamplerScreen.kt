@@ -178,7 +178,6 @@ class SamplerScreen(host: Host) : Screen(host) {
         engine.padNames[pad] = name
         engine.set(pad, PadParam.START, 0f)
         engine.set(pad, PadParam.END, 1f)
-        host.studio.saveSample(pad, data)
         refresh()
     }
 
@@ -217,34 +216,7 @@ class SamplerScreen(host: Host) : Screen(host) {
         }
     }
 
-    /** WAV is read exactly; AIFF/AU (and WAV variants Java Sound knows) go through Java Sound. Mono, engine rate, ≤ 30 s. */
-    private fun decode(file: File): FloatArray {
-        val head = file.inputStream().use { s -> ByteArray(12).also { s.read(it) } }
-        val (data, rate) = if (String(head, 0, 4, Charsets.US_ASCII) == "RIFF") {
-            val s = file.inputStream().use(WavReader::read)
-            s.data to s.sampleRate
-        } else {
-            AudioSystem.getAudioInputStream(file).use { src ->
-                val f = src.format
-                val target = AudioFormat(f.sampleRate, 16, f.channels, true, false)
-                AudioSystem.getAudioInputStream(target, src).use { pcm ->
-                    val bytes = pcm.readAllBytes()
-                    val ch = target.channels
-                    val frames = bytes.size / (2 * ch)
-                    FloatArray(frames) { i ->
-                        var sum = 0f
-                        for (c in 0 until ch) {
-                            val o = (i * ch + c) * 2
-                            sum += ((bytes[o].toInt() and 0xff) or (bytes[o + 1].toInt() shl 8)) / 32768f
-                        }
-                        sum / ch
-                    } to f.sampleRate.roundToInt()
-                }
-            }
-        }
-        val limited = data.copyOf(minOf(data.size, rate * Recorder.MAX_SECONDS))
-        return Resampler.resample(limited, rate, engine.sampleRate)
-    }
+    private fun decode(file: File): FloatArray = AudioFiles.decode(file, engine.sampleRate, Recorder.MAX_SECONDS)
 
     private fun normalize() {
         val d = engine.sample(selectedPad) ?: return host.toast("Pad is empty")

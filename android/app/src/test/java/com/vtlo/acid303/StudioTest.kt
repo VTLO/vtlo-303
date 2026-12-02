@@ -43,7 +43,7 @@ class StudioTest {
     }
 
     @Test(timeout = 120000)
-    fun allInstrumentsOnEightPages() {
+    fun allInstrumentsOnNinePages() {
         val ctl = Robolectric.buildActivity(MainActivity::class.java).create()
         val a = ctl.get()
         val app = a.application as StudioApp
@@ -54,18 +54,19 @@ class StudioTest {
         assertEquals(Kit.FRC, app.drums2.kit(0)) // layer B of the DRUMS page starts on the Frenchcore kit
         assertTrue((0 until 16).none { app.bass2.bank.step(0, it) and (1 shl 8) != 0 })
         assertEquals(Kit.TR909, app.drums.kit(0))
-        assertTrue(app.drums.bank.row(0, 0) != 0) // House preset kick row
-        assertTrue(app.bass.bank.step(0, 0) != 0) // Acid Classic first step
+        // The app always starts blank: no preset patterns, no sampler audio, no loops in the lanes.
+        assertEquals(0, app.drums.bank.row(0, 0))
+        assertTrue((0 until 16).none { app.bass.bank.step(0, it) and (1 shl 8) != 0 })
+        assertTrue(app.engine.looper.lanes.all { it.clip == null })
+        assertTrue(app.engine.looper.library.all.size >= 20)
 
         val pager = pager(a)
-        assertEquals(8, pager.childCount)
+        assertEquals(9, pager.childCount)
         assertEquals(0, pager.currentPage)
         pager.setPage(2, animate = false)
         assertEquals(2, pager.currentPage)
 
-        // First run: every sampler pad holds a sound from the bundled kits.
-        for (p in 0 until 8) assertTrue(app.sampler.sample(p) != null)
-        assertEquals("808 Kick", app.sampler.padNames[0])
+        for (p in 0 until 8) assertTrue(app.sampler.sample(p) == null)
 
         // Landscape is the default orientation.
         assertEquals(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE, a.requestedOrientation)
@@ -77,7 +78,7 @@ class StudioTest {
     @Config(qualifiers = "w411dp-h891dp-port")
     fun portraitBuildsAllPages() {
         val ctl = Robolectric.buildActivity(MainActivity::class.java).create()
-        assertEquals(8, pager(ctl.get()).childCount)
+        assertEquals(9, pager(ctl.get()).childCount)
         checkCoin(ctl.get())
         ctl.destroy()
     }
@@ -111,22 +112,26 @@ class StudioTest {
 
     @Test(timeout = 120000)
     fun pagesAreGroupedLogicallyAndEndWithTheFxSection() {
-        assertEquals(listOf("BASS 1", "BASS 2", "WOBBLE", "VOXSYNTH", "DRUMS", "SAMPLER", "FX", "MASTER"), MainActivity.PAGES)
+        assertEquals(listOf("BASS 1", "BASS 2", "WOBBLE", "VOXSYNTH", "DRUMS", "DLOOPER", "SAMPLER", "FX", "MASTER"), MainActivity.PAGES)
         assertEquals(listOf("B1", "B2", "WB", "VX", "D1", "D2", "SMP"), MainActivity.PART_NAMES)
         val ctl = Robolectric.buildActivity(MainActivity::class.java).create()
         val app = ctl.get().application as StudioApp
         // The mix switches follow the same order as the pages.
         assertEquals(listOf<Any>(app.bass, app.bass2, app.wobble, app.vox, app.drums, app.drums2, app.sampler), app.engine.parts.map { it.engine })
         // The FX page holds six effects with four knobs each.
-        val fxPage = pager(ctl.get()).getChildAt(6)
+        val fxPage = pager(ctl.get()).getChildAt(7)
         assertEquals(24, knobs(fxPage).size)
         // The MASTER page has a knob for every mastering control.
-        assertEquals(com.vtlo.master.MasterParam.entries.size, knobs(pager(ctl.get()).getChildAt(7)).size)
+        assertEquals(com.vtlo.master.MasterParam.entries.size, knobs(pager(ctl.get()).getChildAt(8)).size)
+        // The DLOOPER page has seven knobs on each of its four lanes.
+        assertEquals(4 * 7, knobs(pager(ctl.get()).getChildAt(5)).size)
         ctl.destroy()
     }
 
+    private fun saved(app: StudioApp): ByteArray = java.io.ByteArrayOutputStream().also { app.saveProject(it) }.toByteArray()
+
     @Test(timeout = 120000)
-    fun effectSettingsAreSavedAndRestored() {
+    fun aSavedProjectBringsBackSettingsLoopsAndTheClickAndNewClearsThem() {
         val ctl = Robolectric.buildActivity(MainActivity::class.java).create()
         val app = ctl.get().application as StudioApp
         val flanger = app.fx.effect(com.vtlo.fx.FxId.FLANGER)
@@ -135,13 +140,23 @@ class StudioTest {
         flanger.sync = true
         flanger.setDivision(1f)
         app.fx.effect(com.vtlo.fx.FxId.BEAT_REPEAT).set(0, 1f) // grid 1/32
-        app.save()
-        ctl.destroy()
+        val loop = app.engine.parts[3].loop
+        loop.recording = true; loop.press(5, 2.0); loop.press(12, 6.0); loop.recording = false
+        loop.bars = 16
+        app.engine.click = true
+        app.drums.bank.toggle(0, 1, 2)
+        app.engine.master.set(com.vtlo.master.MasterParam.WIDTH, 0.8f)
+        val lane = app.engine.looper.lanes[1]
+        lane.set(app.engine.looper.library.byId("lib:Amen Break")); lane.on = true; lane.level = 0.4f
+        val bytes = saved(app)
 
-        // Rebuild the engine from the saved preferences, as a restart would.
-        val create = StudioApp::class.java.getDeclaredMethod("createEngine", Int::class.javaPrimitiveType)
-        create.isAccessible = true
-        create.invoke(app, 48000)
+        app.newProject()
+        assertTrue(!app.fx.effect(com.vtlo.fx.FxId.FLANGER).on)
+        assertEquals(0, app.drums.bank.row(0, 1))
+        assertTrue(app.engine.looper.lanes[1].clip == null)
+        assertTrue(!app.engine.click)
+
+        assertTrue(app.openProject(java.io.ByteArrayInputStream(bytes)))
         val restored = app.fx.effect(com.vtlo.fx.FxId.FLANGER)
         assertTrue(restored.on)
         assertEquals(0.77f, restored.get(2), 0f)
@@ -149,6 +164,31 @@ class StudioTest {
         assertEquals("1/16", restored.division().label)
         assertEquals(1f, app.fx.effect(com.vtlo.fx.FxId.BEAT_REPEAT).get(0), 0f)
         assertTrue(!app.fx.effect(com.vtlo.fx.FxId.CHORUS).on)
+        val l = app.engine.parts[3].loop
+        assertEquals(2, l.eventCount)
+        assertEquals(16, l.bars)
+        assertEquals(1, l.padCounts.get(5))
+        assertTrue(app.engine.click)
+        assertTrue(app.drums.bank.isOn(0, 1, 2))
+        assertEquals(0.8f, app.engine.master.get(com.vtlo.master.MasterParam.WIDTH), 0.0001f)
+        assertEquals("Amen Break", app.engine.looper.lanes[1].clip?.name)
+        assertEquals(0.4f, app.engine.looper.lanes[1].level, 0.0001f)
+        ctl.destroy()
+    }
+
+    @Test(timeout = 120000)
+    fun aFreshProcessStartsBlankEvenAfterTheWorkWasLeftOn() {
+        val ctl = Robolectric.buildActivity(MainActivity::class.java).create()
+        val app = ctl.get().application as StudioApp
+        app.drums.bank.toggle(0, 0, 0)
+        app.bass.set(com.vtlo.acid303.dsp.Param.CUTOFF, 0.9f)
+        ctl.destroy()
+        // What a restart does: the engine is built again from nothing.
+        val create = StudioApp::class.java.getDeclaredMethod("createEngine", Int::class.javaPrimitiveType)
+        create.isAccessible = true
+        create.invoke(app, 48000)
+        assertEquals(0, app.drums.bank.row(0, 0))
+        assertTrue(app.bass.get(com.vtlo.acid303.dsp.Param.CUTOFF) != 0.9f)
     }
 
     private fun padViews(v: android.view.View): List<com.vtlo.core.ui.PadView> = when (v) {
@@ -174,10 +214,9 @@ class StudioTest {
         val a = ctl.get()
         val app = a.application as StudioApp
         val pager = pager(a)
-        for (page in listOf(0, 1, 2, 3, 5)) assertEquals("page $page", 16, padViews(pager.getChildAt(page)).size)
+        for (page in listOf(0, 1, 2, 3, 6)) assertEquals("page $page", 16, padViews(pager.getChildAt(page)).size)
         assertEquals(32, padViews(pager.getChildAt(4)).size) // the DRUMS page holds one deck per layer
-        assertEquals(0, padViews(pager.getChildAt(6)).size)
-        assertEquals(0, padViews(pager.getChildAt(7)).size)
+        for (page in listOf(5, 7, 8)) assertEquals("page $page has no deck", 0, padViews(pager.getChildAt(page)).size)
         val drumsA = (pager.getChildAt(4) as android.view.ViewGroup).getChildAt(0)
 
         // Hidden at first; the handle shows it, remembers that per page, and fills in labels that fit the instrument.
@@ -205,9 +244,9 @@ class StudioTest {
         assertEquals("Kick", drumPads[8]!!.label)
         assertEquals("ACC", drumPads[8]!!.tag) // pads 9 to 16 are the accented hits
 
-        handleOf(pager.getChildAt(5)).performClick()
-        val samplerPads = padViews(pager.getChildAt(5)).associateBy { it.index }
-        assertEquals("808 Kick", samplerPads[0]!!.label)
+        handleOf(pager.getChildAt(6)).performClick()
+        val samplerPads = padViews(pager.getChildAt(6)).associateBy { it.index }
+        assertEquals("PAD 1", samplerPads[0]!!.label) // blank pads
 
         // Pad 1 is at the bottom left: the grid is laid out top row first.
         val order = padViews(drumsA).map { it.index }
@@ -241,27 +280,5 @@ class StudioTest {
         assertEquals(1, loop.eventCount)
         assertEquals(1, loop.padCounts.get(6))
         ctl.destroy()
-    }
-
-    @Test(timeout = 120000)
-    fun loopsAndTheClickAreSavedAndRestored() {
-        val ctl = Robolectric.buildActivity(MainActivity::class.java).create()
-        val app = ctl.get().application as StudioApp
-        val loop = app.engine.parts[3].loop
-        loop.recording = true; loop.press(5, 2.0); loop.press(12, 6.0); loop.recording = false
-        loop.bars = 16
-        app.engine.click = true
-        app.save()
-        ctl.destroy()
-
-        val create = StudioApp::class.java.getDeclaredMethod("createEngine", Int::class.javaPrimitiveType)
-        create.isAccessible = true
-        create.invoke(app, 48000)
-        val restored = app.engine.parts[3].loop
-        assertEquals(2, restored.eventCount)
-        assertEquals(16, restored.bars)
-        assertEquals(1, restored.padCounts.get(5))
-        assertTrue(app.engine.click)
-        assertEquals(0, app.engine.parts[0].loop.eventCount)
     }
 }

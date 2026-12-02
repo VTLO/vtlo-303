@@ -1,0 +1,20 @@
+Amen Break|Amen Break|AMEN|4
+Amen Full|Amen Full 4 bars|AMEN|16
+Amen Chop A|Amen Chop A|AMEN|4
+Amen Chop B|Amen Chop B|AMEN|4
+Amen Chop C|Amen Roll|AMEN|4
+Amen Chop D|Amen Jungle|AMEN|4
+DnB Two-Step|DnB Two-Step|DNB|8
+DnB Roller|DnB Roller|DNB|8
+DnB Liquid|DnB Liquid|DNB|8
+DnB Jump-up|DnB Jump-up|DNB|8
+Breakbeat|Breakbeat|BREAKS|4
+Arovane Beat A|Arovane Beat A|BREAKS|32
+Arovane Beat B|Arovane Beat B|BREAKS|32
+Arovane Beat C|Arovane Beat C|BREAKS|16
+Arovane Beat D|Arovane Beat D|BREAKS|24
+Arovane Beat E|Arovane Beat E|BREAKS|24
+Compus|Compus|BREAKS|16
+Percussion 1|Percussion 1|BREAKS|4
+Percussion 2|Percussion 2|BREAKS|4
+Mehackit Beat|Mehackit Beat|BREAKS|4

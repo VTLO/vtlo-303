@@ -16,7 +16,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * The mastering page: the last stage before the speakers. A five-block chain (EQ, compressor, saturation, stereo,
+ * The mastering page. A five-block chain (EQ, compressor, saturation, stereo,
  * limiter) with an output gain, live displays of what each block does, and loudness meters (LUFS) to master to.
  */
 class MasterScreen(host: Host) : Screen(host) {
@@ -31,7 +31,7 @@ class MasterScreen(host: Host) : Screen(host) {
     init {
         val t = TOP
         add(TextBox({ "VTLO MASTER" }, 22f, Colors.panelText), 16f, t + 4, 300f, 28f)
-        add(TextBox({ "MASTERING  ·  THE LAST STAGE BEFORE THE SPEAKERS" }, 10f, Colors.red), 16f, t + 32, 420f, 14f)
+        add(TextBox({ "MASTERING  ·  OUTPUT" }, 10f, Colors.red), 16f, t + 32, 420f, 14f)
         MasterPresets.ALL.forEachIndexed { i, p ->
             presetPads.add(add(Pad(p.name, dark = false, hint = "${p.name}: ${p.blurb}") { apply(p) }, 392f + i * 64f, t + 6, 60f, 46f))
         }

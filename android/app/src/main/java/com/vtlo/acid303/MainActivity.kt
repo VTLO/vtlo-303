@@ -54,15 +54,14 @@ class MainActivity : Activity(), ScreenHost {
     private val drumHolders = arrayOfNulls<View>(2)
 
     /** The screen a page shows: DRUMS shows the active layer, the pages after it are one screen further along. */
-    private fun screenOf(page: Int) = when { page < 4 -> page; page == 4 -> 4 + drumLayer; else -> page + 1 }
+    private fun screenOf(page: Int) = when { page < 4 -> page; page == 4 -> 4 + drumLayer; else -> page + 1 } // screens: 0-3 instruments, 4-5 drum layers, 6 DLOOPER, 7 sampler, 8 FX, 9 MASTER
 
     /** The studio part a page plays, or -1 (FX and MASTER play the whole mix). */
-    private fun partOf(page: Int) = when { page < 4 -> page; page == 4 -> 4 + drumLayer; page == 5 -> 6; else -> -1 }
+    private fun partOf(page: Int) = when { page < 4 -> page; page == 4 -> 4 + drumLayer; page == 6 -> 6; else -> -1 }
 
     private fun setDrumLayer(layer: Int) {
         if (layer == drumLayer) return
         drumLayer = layer
-        app.prefs().edit().putInt(KEY_DRUM_LAYER, layer).apply()
         drumHolders.forEachIndexed { i, v -> v?.visibility = if (i == layer) View.VISIBLE else View.GONE }
         screens[4 + layer].refreshAll()
         decks[4 + layer]?.refresh()
@@ -108,14 +107,15 @@ class MainActivity : Activity(), ScreenHost {
             BassScreen(this, app.vox, number = 4),
             DrumScreen(this, app.drums, app::drumSamplesFor),
             DrumScreen(this, app.drums2, app::drumSamplesFor, number = 2),
+            LooperScreen(this, app),
             SamplerScreen(this, app.sampler),
             FxScreen(this, app.fx) { Param.normToBpm(app.bass.get(Param.TEMPO)) },
             MasterScreen(this, app.engine, app.engine.bass.sampleRate),
         )
-        drumLayer = app.prefs().getInt(KEY_DRUM_LAYER, 0).coerceIn(0, 1)
+        drumLayer = savedInstanceState?.getInt(STATE_LAYER, 0)?.coerceIn(0, 1) ?: 0 // a launch starts blank, on layer A
         (screens[4] as DrumScreen).onLayer = ::setDrumLayer
         (screens[5] as DrumScreen).onLayer = ::setDrumLayer
-        val page = savedInstanceState?.getInt(STATE_PAGE) ?: app.prefs().getInt(KEY_PAGE, 0)
+        val page = savedInstanceState?.getInt(STATE_PAGE) ?: 0 // a launch starts on the first page
 
         setContentView(buildUi())
         enableEdgeToEdge()
@@ -146,6 +146,7 @@ class MainActivity : Activity(), ScreenHost {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(STATE_PAGE, pager.currentPage)
+        outState.putInt(STATE_LAYER, drumLayer)
         guide?.let { outState.putInt(STATE_GUIDE, it.overlay.page) }
     }
 
@@ -162,8 +163,6 @@ class MainActivity : Activity(), ScreenHost {
     override fun onStop() {
         animating = false
         if (!isChangingConfigurations) screens.forEach { it.onHostStop() }
-        app.prefs().edit().putInt(KEY_PAGE, pager.currentPage).apply()
-        app.save()
         // Playback continues in the foreground service; an idle audio device is released.
         if (!isChangingConfigurations) transport.uiVisible = false
         super.onStop()
@@ -188,7 +187,7 @@ class MainActivity : Activity(), ScreenHost {
             // Every instrument screen can show a 16-pad deck below it, hidden until asked for; the two drum layers share one page.
             val wrapped = screens.mapIndexed { i, screen ->
                 val page = screen.build(landscape)
-                val part = if (i <= 6) i else -1 // screens: 0-3 instruments, 4-5 drum layers, 6 sampler, 7 FX, 8 MASTER
+                val part = if (i <= 5) i else if (i == 7) 6 else -1 // the loop player, FX and MASTER have no pad deck
                 if (part >= 0) {
                     val deck = PadDeck(this@MainActivity, app, part, landscape, app.prefs().getBoolean("deck_$part", false)) { open ->
                         app.prefs().edit().putBoolean("deck_$part", open).apply()
@@ -259,6 +258,11 @@ class MainActivity : Activity(), ScreenHost {
             partButtons.add(b)
             add(second, b, partWeight)
         }
+        val file = PadButton(this, "FILE", dark = false).apply {
+            contentDescription = "Project: new, open, save"
+            setOnClickListener { showFileMenu(this) }
+        }
+        add(second, file, if (oneRow) 0.6f else 0.8f)
         val live = PadButton(this, "LIVE", dark = false).apply {
             contentDescription = "Live sets and scenes"
             setOnClickListener { showLiveMenu(this) }
@@ -288,6 +292,48 @@ class MainActivity : Activity(), ScreenHost {
             addView(second, LinearLayout.LayoutParams(MATCH_PARENT, height))
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, height * 2)
         }
+    }
+
+    /** The project menu: the app starts blank every time; a project is saved and opened on purpose. */
+    private fun showFileMenu(anchor: View) {
+        android.widget.PopupMenu(this, anchor).apply {
+            menu.add(0, 0, 0, "New project (clear everything)")
+            menu.add(0, 1, 1, "Open project…")
+            menu.add(0, 2, 2, "Save project…")
+            setOnMenuItemClickListener { item ->
+                when (item.itemId) {
+                    0 -> android.app.AlertDialog.Builder(this@MainActivity)
+                        .setMessage("Clear everything and start a new project? Unsaved work is lost.")
+                        .setPositiveButton("CLEAR") { _, _ -> app.newProject(); afterProjectChange(); toast("New project: everything is blank") }
+                        .setNegativeButton("CANCEL", null).show()
+                    1 -> pickProject(open = true)
+                    else -> pickProject(open = false)
+                }
+                true
+            }
+            show()
+        }
+    }
+
+    private fun pickProject(open: Boolean) {
+        val intent = Intent(if (open) Intent.ACTION_OPEN_DOCUMENT else Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = if (open) "*/*" else "application/octet-stream"
+            if (!open) putExtra(Intent.EXTRA_TITLE, "my-project.${com.vtlo.project.Project.EXTENSION}")
+        }
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, if (open) REQUEST_OPEN_PROJECT else REQUEST_SAVE_PROJECT)
+        } catch (e: Exception) {
+            toast("No file picker available")
+        }
+    }
+
+    /** The engines were replaced under the screens: everything re-reads its controls. */
+    private fun afterProjectChange() {
+        screens.forEach { it.refreshAll() }
+        decks.forEach { it?.refresh() }
+        refreshStrip()
     }
 
     /**
@@ -432,6 +478,22 @@ class MainActivity : Activity(), ScreenHost {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_SAVE_PROJECT || requestCode == REQUEST_OPEN_PROJECT) {
+            val uri = data?.data
+            if (resultCode != RESULT_OK || uri == null) return
+            val opening = requestCode == REQUEST_OPEN_PROJECT
+            exportExecutor.execute {
+                val ok = try {
+                    if (opening) contentResolver.openInputStream(uri)?.use { app.openProject(it) } == true
+                    else { contentResolver.openOutputStream(uri)?.use { app.saveProject(it) }; true }
+                } catch (e: Exception) { false }
+                mainHandler.post {
+                    if (opening && ok) afterProjectChange()
+                    toast(if (ok) (if (opening) "Project opened" else "Project saved") else (if (opening) "Not a VTLO project" else "Could not save"))
+                }
+            }
+            return
+        }
         if (requestCode == REQUEST_OPEN) {
             val callback = pendingOpen
             pendingOpen = null
@@ -467,11 +529,13 @@ class MainActivity : Activity(), ScreenHost {
         const val REQUEST_PERMISSION = 3
         const val REQUEST_OPEN = 4
         /** Page order groups the instruments: bass lines, drum machines, sampler, then the master effects. */
-        val PAGES = listOf("BASS 1", "BASS 2", "WOBBLE", "VOXSYNTH", "DRUMS", "SAMPLER", "FX", "MASTER")
+        val PAGES = listOf("BASS 1", "BASS 2", "WOBBLE", "VOXSYNTH", "DRUMS", "DLOOPER", "SAMPLER", "FX", "MASTER")
 
         /** What each mix switch stands for. */
         val PART_TITLES = listOf("BASS 1", "BASS 2", "WOBBLE", "VOXSYNTH", "DRUMS A", "DRUMS B", "SAMPLER")
-        const val KEY_DRUM_LAYER = "drum_layer"
+        const val STATE_LAYER = "drum_layer"
+        const val REQUEST_SAVE_PROJECT = 5
+        const val REQUEST_OPEN_PROJECT = 6
 
         /** Mix switches for the first five pages (the FX page has none: it acts on the whole mix). */
         val PART_NAMES = listOf("B1", "B2", "WB", "VX", "D1", "D2", "SMP")

@@ -13,7 +13,7 @@
 # VTLO 303
 
 **VTLO 3O3** is a standalone, offline studio built around the TB-303: two bass lines, a **WOBBLE**
-synth for dubstep and drum and bass, a **VOXSYNTH** that plays your voice back as a synth, a **DRUMS** page with two layers and a library of twelve kits (TR-606, 808, 909, 707, 505, LinnDrum, DMX and sample-pack kits), a sampler, six tempo-synced master effects, a **MASTER** page for mastering the output and a 16-pad loop-recording deck,
+synth for dubstep and drum and bass, a **VOXSYNTH** that plays your voice back as a synth, a **DRUMS** page with two layers and a library of twelve kits (TR-606, 808, 909, 707, 505, LinnDrum, DMX and sample-pack kits), a **DLOOPER** page that plays audio loops locked to the tempo (amen breaks, drum and bass, ten more free drum loops, your own files), a sampler, six tempo-synced master effects, a **MASTER** page for mastering the output and a 16-pad loop-recording deck,
 all on one transport. Two built-in **live sets** (UK Drum & Bass at 170 BPM, Hardtekno Tribe at
 155 BPM) come with eight scenes each. It runs as an **Android app** and as a **Windows / Linux
 desktop app**; the **browser** version is the TB-303 bass line synth with the two videos. Download
@@ -44,6 +44,7 @@ Flat surfaces and thin edges, every panel with a title bar and a power dot, knob
   <img src="assets/screens/drums.png" width="49%" alt="DRUMS page: two layers, any sound of any kit on every track">
   <img src="assets/screens/fx.png" width="49%" alt="FX page: six effects as rack devices">
   <img src="assets/screens/deck-drums.png" width="49%" alt="DRUMS with the 16-pad deck open">
+  <img src="assets/screens/dlooper.png" width="49%" alt="DLOOPER page: four lanes of audio loops locked to the tempo">
   <img src="assets/screens/master.png" width="49%" alt="MASTER page: EQ, compressor, saturation, stereo, limiter and loudness meters">
 </p>
 
@@ -91,9 +92,9 @@ reproduced here only to document how the original works.
 <img src="assets/vtlo-coin.gif" width="96" align="right" alt="VTLO two-faced coin emblem">
 
 **VTLO 3O3** is a standalone, fully offline studio for Android: two TB-303 bass
-lines, a wobble bass synth, a voice-to-synth, a drum machine with two layers and twelve kits, a sampler, a master effects rack and a mastering section on eight
+lines, a wobble bass synth, a voice-to-synth, a drum machine with two layers and twelve kits, a sampler, a master effects rack and a mastering section on nine
 screens you swipe between (or pick with the tabs at the top: BASS 1, BASS 2, WOBBLE, VOXSYNTH,
-DRUMS, SAMPLER, FX, MASTER). Native Kotlin, no WebView, no
+DRUMS, DLOOPER, SAMPLER, FX, MASTER). Native Kotlin, no WebView, no
 third-party libraries; it targets **Android 17 (API 37)** and runs on
 Android 8.0 (API 26) and newer. Permissions: foreground service and
 notifications (background playback) and the microphone, which is only asked
@@ -104,8 +105,7 @@ for the first time you press REC.
   sample, and they share tempo and swing, so they stay locked. The B1, B2, WB, VX,
   D1, D2 and SMP ON/OFF buttons take a part out of the mix without stopping it.
 - BASS 2, WOBBLE, VOXSYNTH and DRUMS layer B are independent instruments with their own patterns,
-  sounds and saved state. They start with empty patterns, so the mix is unchanged
-  until you program them.
+  sounds and settings. Everything starts with empty patterns.
 - **WOBBLE** (dubstep, drum and bass, reese): a monophonic synth built on round
   waveforms (OSC pad: sine, triangle, rounded square, rounded saw, two oscillators
   slightly detuned, plus a sine SUB an octave below that bypasses the filter). A
@@ -151,13 +151,28 @@ for the first time you press REC.
   licence, so check it before redistributing); the sample-pack kits come from packs supplied for this project.
 - **Mastered levels**: every sound is levelled by its role (kick, snare, tom, clap, rim, hats, cymbal, percussion,
   shaker, bass) with a peak and an RMS ceiling, so all kits sit at the same loudness; a test checks every sound.
-- **MASTER page**: the last stage before the speakers, in a chain of five blocks you can switch on and off, with
+- **DLOOPER**: four lanes of audio loops locked to the studio tempo. Each lane takes a loop from the library: **amen breaks**
+  (the Amen Break, the four-bar Amen Full and four edits: two chops, a roll and a jungle cut), **drum and bass loops** at 174 BPM
+  (Two-Step, Roller, Liquid, Jump-up, played from the Drum and Bass kit), **ten more free drum loops** (Breakbeat, five Arovane
+  beats, Compus, two Percussion loops, Mehackit Beat) and **your own** with ADD LOOP (WAV, AIFF or AU on the desktop, any audio
+  file on Android; the app guesses the number of bars and BARS corrects it). PLAY starts a lane at the next bar and STOP is
+  immediate. The tempo is the studio's: BPM - / + change it, TEMPO sets it to the loop's own. **SLICE** keeps the pitch (the loop is cut
+  into 1/8, 1/16 or 1/32 notes, each started on the beat); **TAPE** resamples like a turntable. LEVEL, PAN, a DJ FILTER (low-pass
+  left, high-pass right), SPEED (half, normal, double), SLICE size, BARS and SHIFT (rotates the loop by 16th notes) shape each lane; the
+  waveform shows the slices and the playhead. Loops you add stay in the library for the next launch and travel inside projects.
+  The built-in loops come from Sonic Pi's sample folder (Creative Commons 0: freesound uploads credited in its README, and the Arovane
+  beats donated under CC0); `tools/build-loops.py` rebuilds the library.
+- **Blank start, projects**: the app always starts blank (empty patterns, factory knobs, empty sampler and lanes): nothing is
+  restored from the last session. **FILE** keeps the work on purpose: *Save project* writes one `.vtlo` file (patterns, sounds,
+  settings, pad loops, sampler audio, the loops you added, the mastering chain, the effects), *Open project* brings it back, *New
+  project* clears everything. Interface preferences (orientation, open pad decks, the first-run guide) are the only thing remembered.
+- **MASTER page**: the mastering of the output, in a chain of five blocks you can switch on and off, with
   live displays. **EQ** (low cut, low shelf, mid bell with a sweepable frequency, high shelf) drawn as a curve over the
   spectrum of the mix; a **compressor** (threshold, ratio, attack, release, makeup, parallel mix) with its transfer curve, the
   live input riding on it and the gain reduction history; **saturation** (drive and tone); **stereo** width with mono bass and a phase
   correlation meter; a **limiter** (push into a ceiling, no latency). **OUTPUT** gain, peak meters with hold and **loudness in
   LUFS** (momentary, integrated, and a one-minute graph with the -14 streaming and -9 club targets). Presets GLUE, CLUB, WARM,
-  LOUD and FLAT start you off; BYPASS compares with the untouched mix. The settings are saved with the rest of the state.
+  LOUD and FLAT start you off; BYPASS compares with the untouched mix. The settings are part of the project.
 - **Gain staging**: every 606/808/909 sample used to be normalised to 0 dBFS, so a
   single groove already peaked at about -0.2 dBFS and the sum with a bass line hit the
   limiter. Samples are now levelled by role (kick, snare, hats...) with an RMS ceiling,
@@ -165,7 +180,7 @@ for the first time you press REC.
   trim: the default mix (303 plus 909 House) peaks around -2 dBFS instead of 0 dBFS, with
   room to raise the volume knobs.
 - **FX page**: six master effects in series on the whole mix, each with an ON
-  switch and four knobs, saved with the rest of the state (see below).
+  switch and four knobs, part of the project.
 - **Pad deck** (optional, per page): the slim `▲ PADS` handle under BASS 1/2, WOBBLE,
   VOXSYNTH, DRUMS (either layer) and SAMPLER opens a 4 x 4 grid of rubber pads styled after a hardware
   clip controller (cream body, red inline wordmark, a "VTLO Mod. V2.0" nameplate).
@@ -174,8 +189,8 @@ for the first time you press REC.
   and tap a rhythm in: the first tap starts the transport and fills a **loop of
   8 or 16 bars** locked to the tempo, overdubbing on every lap. QUANT snaps taps to
   16ths, LOOP mutes or plays the recorded loop, UNDO removes the last pass, CLEAR
-  empties it, CLICK adds a metronome. Each instrument has its own loop, saved with
-  the rest of the state; hidden or shown per page. Playback is sample-accurate.
+  empties it, CLICK adds a metronome. Each instrument has its own loop, part of
+  the project; hidden or shown per page. Playback is sample-accurate.
 - Orientation option in the top bar: LANDSCAPE (default), PORTRAIT or AUTO
   ROTATE, remembered between launches. Landscape fits every control of a
   screen on one display, scaled to the window; portrait scrolls. Large screens
@@ -317,8 +332,8 @@ third-party libraries.
   Right-click a step for gate (bass) or accent (drums, sampler); knobs take
   drag, mouse wheel, and double-click to reset.
 - Sampler loads WAV, AIFF and AU and records from the default microphone.
-  State and pad audio are saved in `%APPDATA%\VTLO 3O3` (`~/.vtlo-3o3`
-  elsewhere).
+  Projects are `.vtlo` files saved where you choose; the interface preferences, the converted kits and the loops you added live in `%APPDATA%\VTLO 3O3`
+  (`~/.vtlo-3o3` elsewhere).
 
 **Build**
 ```bash
@@ -332,3 +347,5 @@ desktop/packaging/build-portable.sh           # portable Windows zip from Linux 
 ## Credits and origins
 
 Built from scratch by FreeTekno Lysergic Inspired Tribe Methodology @√T|_o{PACTK}
+
+Loops: Sonic Pi sample folder, `etc/samples` (https://github.com/sonic-pi-net/sonic-pi), Creative Commons 0; Arovane beats donated by Uwe Zahn under CC0; the original freesound authors are credited in that folder's README.

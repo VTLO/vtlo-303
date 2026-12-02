@@ -26,7 +26,7 @@ import com.vtlo.master.MasterPresets
 import com.vtlo.master.MasterSection
 
 /**
- * The mastering page: the last stage before the speakers. EQ, compressor, saturation, stereo width and a limiter, an
+ * The mastering page. EQ, compressor, saturation, stereo width and a limiter, an
  * output gain, live displays of what each block does and loudness meters (LUFS) to master to.
  */
 class MasterScreen(host: ScreenHost, private val engine: StudioEngine, private val sampleRate: Int) : InstrumentScreen(host) {
@@ -67,7 +67,7 @@ class MasterScreen(host: ScreenHost, private val engine: StudioEngine, private v
             text = "VTLO MASTER"; setTextColor(Palette.panelText); textSize = if (landscape) 20f else 22f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD); letterSpacing = 0.12f
         })
-        titles.addView(TextView(context).apply { text = "MASTERING  ·  THE LAST STAGE BEFORE THE SPEAKERS"; setTextColor(Palette.red); textSize = 10f; letterSpacing = 0.15f })
+        titles.addView(TextView(context).apply { text = "MASTERING  ·  OUTPUT"; setTextColor(Palette.red); textSize = 10f; letterSpacing = 0.15f })
         top.addView(titles, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         val preset = PadButton(context, "PRESET", dark = false).apply {
             contentDescription = "Mastering presets"

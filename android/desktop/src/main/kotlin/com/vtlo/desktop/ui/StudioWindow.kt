@@ -77,7 +77,7 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
     private val frame = JFrame("VTLO 3O3")
     private val canvas = Canvas()
     private val screens: List<Screen>
-    private var page = studio.props.getProperty("ui.page")?.toIntOrNull()?.coerceIn(0, PAGE_NAMES.size - 1) ?: 0
+    private var page = 0 // every launch starts on the first page, blank
     private val strip = ArrayList<Widget>()
     private val tabs = ArrayList<Pad>()
     private val parts = ArrayList<PartToggle>()
@@ -128,7 +128,7 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
     private fun buildStrip() {
         PAGE_NAMES.forEachIndexed { i, label ->
             val t = Pad(label, dark = false, hint = "Show $label (F${i + 1})") { setPage(i) }
-            t.place(6f + i * 59f, 4f, 56f, 32f)
+            t.place(6f + i * 52f, 4f, 49f, 32f)
             tabs.add(t); strip.add(t)
         }
         PART_NAMES.forEachIndexed { i, name ->
@@ -137,21 +137,75 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
                 part.on = !part.on
                 refreshStrip()
             }
-            p.place(484f + i * 41f, 4f, 39f, 32f)
+            p.place(478f + i * 39f, 4f, 38f, 32f)
             parts.add(p); strip.add(p)
         }
-        strip.add(Pad("?", dark = false, hint = "Guide (en français)") { guide = GuideLayer() }.place(776f, 4f, 26f, 32f))
+        strip.add(Pad("?", dark = false, hint = "Guide (en français)") { guide = GuideLayer() }.place(754f, 4f, 24f, 32f))
+        strip.add(Pad("FILE", dark = false, hint = "Project: start a new one, open a saved one, save this one (the app always starts blank)") { fileMenu() }.place(780f, 4f, 36f, 32f))
         // Live: SET loads a complete set (sounds, tempo, eight scenes); the scene pads move every instrument to the same pattern.
-        strip.add(Pad("SET", dark = false, hint = "Load a live set: UK drum and bass or hardtekno tribe (replaces patterns A1-A8)") { setMenu() }.place(806f, 4f, 34f, 32f))
+        strip.add(Pad("SET", dark = false, hint = "Load a live set: UK drum and bass or hardtekno tribe (replaces patterns A1-A8)") { setMenu() }.place(818f, 4f, 34f, 32f))
         for (i in 0 until 4) {
             val p = Pad("${i + 1}", led = true, dark = false, hint = "Scene ${i + 1}: every instrument switches to pattern A${i + 1} at the end of its bar (Alt+${i + 1})") { selectScene(i) }
-            p.place(844f + i * 28f, 4f, 26f, 32f)
+            p.place(856f + i * 26f, 4f, 24f, 32f)
             scenePads.add(p); strip.add(p)
         }
         // Upper-right emblem, flipping continuously; not interactive, so it never takes a click.
         strip.add(Coin().place(962f, 3f, 34f, 34f))
         // The live visualiser under every page: levels, spectrum, scope, rhythm.
         strip.add(VizBar(studio.engine, studio.sampleRate, { partOf(page) }, { transportOn }).place(8f, VIZ_Y, 984f, VIZ_H))
+    }
+
+    // ─── Projects ───────────────────────────────────────────
+
+    private fun fileMenu() {
+        val pad = strip.firstOrNull { it is Pad && it.text == "FILE" } ?: return
+        host_popup(listOf("New project (clear everything)", "Open project…", "Save project…"), pad.x, pad.y + pad.h) { i ->
+            when (i) {
+                0 -> if (confirm("Clear everything and start a new project? Unsaved work is lost.")) { studio.newProject(); afterProjectChange(); toast("New project: everything is blank") }
+                1 -> openProject()
+                else -> saveProject()
+            }
+        }
+    }
+
+    private fun confirm(message: String) =
+        javax.swing.JOptionPane.showConfirmDialog(frame, message, "VTLO 3O3", javax.swing.JOptionPane.OK_CANCEL_OPTION) == javax.swing.JOptionPane.OK_OPTION
+
+    private fun projectChooser(title: String) = JFileChooser().apply {
+        dialogTitle = title
+        fileFilter = FileNameExtensionFilter("VTLO project (.${com.vtlo.project.Project.EXTENSION})", com.vtlo.project.Project.EXTENSION)
+        lastProjectDir?.let { currentDirectory = it }
+    }
+
+    private var lastProjectDir: File? = studio.props.getProperty("ui.projectDir")?.let(::File)
+
+    private fun saveProject() {
+        val c = projectChooser("Save project")
+        if (c.showSaveDialog(frame) != JFileChooser.APPROVE_OPTION) return
+        var f = c.selectedFile
+        if (!f.name.endsWith("." + com.vtlo.project.Project.EXTENSION)) f = File(f.path + "." + com.vtlo.project.Project.EXTENSION)
+        if (f.exists() && !confirm("${f.name} exists. Replace it?")) return
+        runCatching { studio.saveProject(f) }.onSuccess { remember(f); toast("Saved ${f.name}") }.onFailure { toast("Could not save: ${it.message}") }
+    }
+
+    private fun openProject() {
+        val c = projectChooser("Open project")
+        if (c.showOpenDialog(frame) != JFileChooser.APPROVE_OPTION) return
+        val f = c.selectedFile
+        runCatching { studio.openProject(f) }.onSuccess { ok ->
+            if (ok) { remember(f); afterProjectChange(); toast("Opened ${f.name}") } else toast("${f.name} is not a VTLO project")
+        }.onFailure { toast("Could not open: ${it.message}") }
+    }
+
+    private fun remember(f: File) { lastProjectDir = f.parentFile; studio.props["ui.projectDir"] = f.parent ?: "" }
+
+    /** The engines were replaced under the screens: everything re-reads its controls. */
+    private fun afterProjectChange() {
+        transportOn = false
+        screens.forEach { it.refresh() }
+        decks.forEach { it?.refresh() }
+        refreshStrip()
+        canvas.repaint()
     }
 
     private fun setMenu() {
@@ -188,7 +242,7 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
     fun partOf(p: Int): Int = when {
         p < 4 -> p
         p == 4 -> (screens[4] as? DrumScreen)?.partIndex ?: 4
-        p == 5 -> 6
+        p == 6 -> 6 // the sampler (DLOOPER, FX and MASTER have no part: they play the loops and the whole mix)
         else -> -1
     }
 
@@ -273,7 +327,7 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
         if (guide?.overlay?.finished != true) return
         guide = null
         studio.props["ui.guideSeen"] = "true"
-        runCatching { studio.save() }
+        runCatching { studio.savePrefs() }
     }
 
     private fun handleKey(e: KeyEvent): Boolean {
@@ -300,6 +354,7 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
             KeyEvent.VK_F6 -> { setPage(5); return true }
             KeyEvent.VK_F7 -> { setPage(6); return true }
             KeyEvent.VK_F8 -> { setPage(7); return true }
+            KeyEvent.VK_F9 -> { setPage(8); return true }
             in KeyEvent.VK_1..KeyEvent.VK_8 -> if (e.isAltDown) { selectScene(e.keyCode - KeyEvent.VK_1); return true }
             KeyEvent.VK_ESCAPE -> {
                 studio.engine.panic(); transportOn = false
@@ -312,8 +367,7 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
 
     private fun close() {
         screens.forEach { it.close() }
-        studio.props["ui.page"] = page.toString()
-        runCatching { studio.save() }
+        runCatching { studio.savePrefs() }
         studio.output.stop()
         frame.dispose()
         System.exit(0)
@@ -342,6 +396,9 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
 
     /** Shows drum layer A (0) or B (1) on the DRUMS page. */
     fun scriptDrumLayer(layer: Int) = (screens[4] as DrumScreen).selectLayer(layer)
+
+    /** Re-reads every control of every page (after the script or a demo filled the studio). */
+    fun scriptRefreshAll() = afterProjectChange()
 
     /** Re-reads every control of the page (after the script changed the engine). */
     fun scriptRefresh() { screens[page].refresh() }
@@ -500,7 +557,7 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
 
     companion object {
         /** Page order groups the instruments: bass lines, drum machines, sampler, then the master effects. */
-        val PAGE_NAMES = listOf("BASS 1", "BASS 2", "WOBBLE", "VOXSYNTH", "DRUMS", "SAMPLER", "FX", "MASTER")
+        val PAGE_NAMES = listOf("BASS 1", "BASS 2", "WOBBLE", "VOXSYNTH", "DRUMS", "DLOOPER", "SAMPLER", "FX", "MASTER")
 
         /** What each mix switch stands for. */
         val PART_TITLES = listOf("BASS 1", "BASS 2", "WOBBLE", "VOXSYNTH", "DRUMS A", "DRUMS B", "SAMPLER")

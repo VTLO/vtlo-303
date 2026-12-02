@@ -407,7 +407,6 @@ class SamplerScreen(host: ScreenHost, private val engine: SamplerEngine) : Instr
         engine.padNames[pad] = name
         engine.set(pad, PadParam.START, 0f)
         engine.set(pad, PadParam.END, 1f)
-        SamplerStore.saveSample(context, pad, data, engine.sampleRate)
         refreshPads()
         if (pad == selectedPad) refreshPad()
     }

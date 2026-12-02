@@ -13,7 +13,7 @@ import kotlin.math.roundToInt
 class DrumScreen(host: Host) : Screen(host) {
     /** The two drum layers, A and B, share this one page; the pads in the header switch between them. */
     private val engines = listOf(host.studio.drums, host.studio.drums2)
-    var layer = host.studio.props.getProperty("ui.drumLayer")?.toIntOrNull()?.coerceIn(0, 1) ?: 0
+    var layer = 0
         private set
 
     /** The index of the studio part the page plays now (drums 1 or drums 2). */
@@ -143,7 +143,6 @@ class DrumScreen(host: Host) : Screen(host) {
     private fun setLayer(i: Int) {
         if (i == layer) return
         layer = i
-        host.studio.props["ui.drumLayer"] = i.toString()
         for (t in 0 until Kit.TRACKS) seenHits[t] = engine.hits.get(t)
         undo = null
         lastStep = -2

@@ -45,10 +45,10 @@ object Guide {
                 GuideArt.WELCOME,
             ),
             GuidePage(
-                "Huit écrans",
-                (if (touch) "Glissez vers la gauche ou la droite, ou touchez un onglet\u00A0: basses, WOBBLE, VOXSYNTH, DRUMS, SAMPLER, FX, puis MASTER. "
+                "Neuf écrans",
+                (if (touch) "Glissez vers la gauche ou la droite, ou touchez un onglet\u00A0: basses, WOBBLE, VOXSYNTH, DRUMS, DLOOPER, SAMPLER, FX, puis MASTER. "
                 else "Cliquez sur un onglet, ou passez de l'un à l'autre avec TAB et F1\u00A0à\u00A0F8. ") +
-                    "BASS\u00A02, WOBBLE et la couche B de DRUMS démarrent vides, prêts à être remplis. WOBBLE est un synthé aux ondes rondes dont le filtre ondule en rythme (RATE)\u00A0; VOXSYNTH transforme votre voix en mélodie\u00A0; DRUMS réunit deux couches (A et B) et douze kits\u00A0: TR-606, 808, 909, 707, 505, LinnDrum, DMX et des kits d'échantillons\u00A0; MASTER règle le mastering de la sortie\u00A0: EQ, compresseur, saturation, largeur stéréo, limiteur et loudness.",
+                    "BASS\u00A02, WOBBLE et la couche B de DRUMS démarrent vides, prêts à être remplis. WOBBLE est un synthé aux ondes rondes dont le filtre ondule en rythme (RATE)\u00A0; VOXSYNTH transforme votre voix en mélodie\u00A0; DRUMS réunit deux couches (A et B) et douze kits\u00A0: TR-606, 808, 909, 707, 505, LinnDrum, DMX et des kits d'échantillons\u00A0; DLOOPER joue des boucles audio (amen breaks, drum and bass, vos fichiers) calées sur le tempo\u00A0; MASTER règle le mastering de la sortie\u00A0: EQ, compresseur, saturation, largeur stéréo, limiteur et loudness.",
                 GuideArt.SCREENS,
             ),
             GuidePage(
@@ -102,7 +102,7 @@ object Guide {
             GuidePage(
                 "À vous de jouer\u00A0!",
                 (if (touch) "La musique continue en arrière-plan. " else "") +
-                    "EXPORT enregistre vos boucles en WAV et tout est sauvegardé automatiquement. " +
+                    "EXPORT enregistre vos boucles en WAV et FILE enregistre ou ouvre votre projet\u00A0: l'application démarre toujours vide. " +
                     "Le bouton\u00A0? relance ce guide.",
                 GuideArt.END,
             ),
@@ -267,7 +267,7 @@ class GuideOverlay(val pages: List<GuidePage>, private val animate: Boolean = tr
                 }
             }
             GuideArt.SCREENS -> {
-                val labels = listOf("BASS 1", "BASS 2", "WOBBLE", "VOXSYNTH", "DRUMS", "SAMPLER", "FX", "MASTER")
+                val labels = listOf("BASS 1", "BASS 2", "WOBBLE", "VOXSYNTH", "DRUMS", "DLOOPER", "SAMPLER", "FX", "MASTER")
                 val phase = (t / 1.6f).toInt() % labels.size
                 val local = (t / 1.6f) % 1f
                 val tabW = min(78f, (w - 40f) / labels.size - 4f)
