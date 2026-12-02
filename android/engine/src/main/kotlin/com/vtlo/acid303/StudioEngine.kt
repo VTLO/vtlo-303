@@ -6,6 +6,7 @@ import com.vtlo.core.audio.SequencerEngine
 import com.vtlo.core.dsp.SoftLimiter
 import com.vtlo.fx.FxRack
 import com.vtlo.pads.PadLoop
+import com.vtlo.master.MasterChain
 import com.vtlo.viz.SignalTap
 import kotlin.math.max
 import com.vtlo.drums.dsp.DrumEngine
@@ -33,6 +34,9 @@ class StudioEngine(
     /** The voice synth (an [AcidEngine] built with `vox = true`): plays the melody taken from a recorded voice. */
     val vox: AcidEngine,
 ) : SequencerEngine {
+
+    /** The mastering chain, after the master effects and before the final safety limiter. */
+    val master = MasterChain(bass.sampleRate)
 
     /** The master output (mono) and its stereo peaks, for the displays. */
     val masterTap = SignalTap(8192)
@@ -207,7 +211,7 @@ class StudioEngine(
     override fun panic() {
         running = false
         parts.forEach { it.engine.panic() }
-        fx.reset()
+        fx.reset(); master.reset()
     }
 
     /**
@@ -273,6 +277,7 @@ class StudioEngine(
             p.level = max(peak, p.level * exp(-frames / (0.3 * bass.sampleRate)).toFloat())
         }
         fx.process(out, frames, tempo, blockBeat)
+        master.process(out, frames)
         if (click && running) addClick(out, frames, tempo)
         beatClock += frames * tempo / 60.0 / bass.sampleRate
         var pl = 0f

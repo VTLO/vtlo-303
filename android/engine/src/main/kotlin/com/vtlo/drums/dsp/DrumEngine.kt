@@ -44,7 +44,7 @@ enum class TrackParam(val key: String, val default: Float) {
 
 /**
  * Sample-based drum machine: eight tracks, each playing one sound from any of
- * the three kits, a step sequencer clocked by the audio sample counter, and the
+ * the kits, a step sequencer clocked by the audio sample counter, and the
  * shared effects and limiter.
  *
  * Thread model as for the bass line: [render] runs on one audio thread; every
@@ -76,8 +76,24 @@ class DrumEngine(val sampleRate: Int, private val samples: SampleBank) : Sequenc
     fun set(track: Int, p: TrackParam, v: Float) =
         trackParams.set(track * TrackParam.entries.size + p.ordinal, v.coerceIn(0f, 1f).toRawBits())
 
+    private val trackSamples = AtomicIntegerArray(Kit.TRACKS).also { a -> for (t in 0 until Kit.TRACKS) a.set(t, Kit.TR909.defaultSample(t)) }
+
     fun kit(track: Int): Kit = Kit.entries[trackKits.get(track)]
-    fun setKit(track: Int, kit: Kit) = trackKits.set(track, kit.ordinal)
+
+    /** The sample of [kit] that [track] plays. */
+    fun sample(track: Int): Int = trackSamples.get(track).coerceIn(0, kit(track).samples.size - 1)
+
+    /** The name of what [track] plays, for example "Closed Hat". */
+    fun sampleName(track: Int): String = kit(track).samples[sample(track)]
+
+    /** Puts [kit] on [track], playing the kit's own sound for that track's role. */
+    fun setKit(track: Int, kit: Kit) = setSound(track, kit, kit.defaultSample(track))
+
+    /** Puts one sample of one kit on [track]. */
+    fun setSound(track: Int, kit: Kit, sample: Int) {
+        trackSamples.set(track, sample.coerceIn(0, kit.samples.size - 1))
+        trackKits.set(track, kit.ordinal)
+    }
 
     fun isMuted(track: Int) = mutes.get() and (1 shl track) != 0
     fun setMuted(track: Int, muted: Boolean) {
@@ -256,7 +272,7 @@ class DrumEngine(val sampleRate: Int, private val samples: SampleBank) : Sequenc
         }
         val accentAmount = get(DrumParam.ACCENT).toDouble()
         val decay = get(track, TrackParam.DECAY).toDouble()
-        cur.data = samples.get(kit(track), track)
+        cur.data = samples.get(kit(track), sample(track))
         cur.pos = 0.0
         cur.inc = 2.0.pow((get(track, TrackParam.TUNE) - 0.5) * 24.0 / 12.0)
         cur.velocity = VELOCITY * (if (accent) 1.0 + accentAmount * 0.9 else 1.0)

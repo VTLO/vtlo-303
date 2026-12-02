@@ -65,7 +65,7 @@ class StudioTest {
 
         // First run: every sampler pad holds a sound from the bundled kits.
         for (p in 0 until 8) assertTrue(app.sampler.sample(p) != null)
-        assertEquals("808 BD", app.sampler.padNames[0])
+        assertEquals("808 Kick", app.sampler.padNames[0])
 
         // Landscape is the default orientation.
         assertEquals(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE, a.requestedOrientation)
@@ -195,14 +195,14 @@ class StudioTest {
 
         handleOf(pager.getChildAt(4)).performClick()
         val drumPads = padViews(pager.getChildAt(4)).associateBy { it.index }
-        assertEquals("BD", drumPads[0]!!.label)
+        assertEquals("Kick", drumPads[0]!!.label)
         assertEquals("", drumPads[0]!!.tag)
-        assertEquals("BD", drumPads[8]!!.label)
+        assertEquals("Kick", drumPads[8]!!.label)
         assertEquals("ACC", drumPads[8]!!.tag) // pads 9 to 16 are the accented hits
 
         handleOf(pager.getChildAt(6)).performClick()
         val samplerPads = padViews(pager.getChildAt(6)).associateBy { it.index }
-        assertEquals("808 BD", samplerPads[0]!!.label)
+        assertEquals("808 Kick", samplerPads[0]!!.label)
 
         // Pad 1 is at the bottom left: the grid is laid out top row first.
         val order = padViews(pager.getChildAt(4)).map { it.index }

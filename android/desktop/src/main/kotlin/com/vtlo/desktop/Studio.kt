@@ -50,7 +50,7 @@ class Studio(private val dataDir: File, val sampleRate: Int = pickOutputRate()) 
             Presets.all.forEachIndexed { i, p -> Presets.load(bass.bank, i, p) }
             bass.set(Param.TEMPO, Param.bpmToNorm(Presets.all[0].bpm.toFloat()))
         }
-        if (!restoreDrums(drums, "drums", 1)) {
+        if (!restoreDrums(drums, "drums")) {
             DrumPresets.all.forEachIndexed { i, p -> DrumPresets.load(drums.bank, i, p) }
             for (t in 0 until Kit.TRACKS) drums.setKit(t, DrumPresets.all[0].kit)
         }
@@ -59,7 +59,7 @@ class Studio(private val dataDir: File, val sampleRate: Int = pickOutputRate()) 
         restoreBass(bass2, "bass2")
         restoreBass(wobble, "wobble")
         restoreBass(vox, "vox")
-        if (!restoreDrums(drums2, "drums2", 2)) for (t in 0 until Kit.TRACKS) drums2.setKit(t, DrumPresets.hard[0].kit)
+        if (!restoreDrums(drums2, "drums2")) for (t in 0 until Kit.TRACKS) drums2.setKit(t, DrumPresets.hard[0].kit)
         engine = StudioEngine(bass, drums, sampler, bass2, drums2, wobble, vox)
         // Part switches are keyed by name; saves from before the pages were regrouped used the old index order.
         engine.parts.forEachIndexed { i, part ->
@@ -67,6 +67,7 @@ class Studio(private val dataDir: File, val sampleRate: Int = pickOutputRate()) 
             part.on = (props.getProperty("part.$name") ?: props.getProperty("part${LEGACY_ORDER.indexOf(name)}") ?: "true").toBoolean()
         }
         restoreFx()
+        restoreMaster()
         engine.parts.forEachIndexed { i, part -> props.getProperty("pads.${PART_NAMES[i]}")?.let(part.loop::load) }
         engine.click = props.getProperty("click").toBoolean()
         output = AudioOutput(engine, sampleRate)
@@ -91,13 +92,13 @@ class Studio(private val dataDir: File, val sampleRate: Int = pickOutputRate()) 
     /** First run: fill the sampler pads with sounds from the bundled kits. */
     private fun seedSampler() {
         val seeds = listOf(
-            Kit.TR808 to 0, Kit.TR909 to 1, Kit.TR808 to 3, Kit.TR909 to 4,
-            Kit.TR606 to 2, Kit.TR808 to 5, Kit.TR909 to 6, Kit.TR606 to 7,
+            Kit.TR808 to "Kick", Kit.TR909 to "Snare", Kit.TR808 to "Clap", Kit.TR909 to "Rimshot",
+            Kit.TR606 to "Low Tom", Kit.TR808 to "Closed Hat", Kit.TR909 to "Open Hat", Kit.TR606 to "Cymbal",
         )
-        seeds.forEachIndexed { pad, (kit, track) ->
-            val data = drumSamples.get(kit, track)
+        seeds.forEachIndexed { pad, (kit, name) ->
+            val data = drumSamples.get(kit, kit.samples.indexOf(name))
             sampler.setSample(pad, data)
-            sampler.padNames[pad] = "${kit.label} ${kit.trackNames[track]}"
+            sampler.padNames[pad] = "${kit.label} $name"
             saveSample(pad, data)
         }
     }
@@ -147,12 +148,23 @@ class Studio(private val dataDir: File, val sampleRate: Int = pickOutputRate()) 
             e.params.forEachIndexed { i, param -> p["fx.${e.id.key}.${param.key}"] = e.get(i).toString() }
         }
 
+        com.vtlo.master.MasterParam.entries.forEach { p["master.${it.key}"] = engine.master.get(it).toString() }
+        com.vtlo.master.MasterSection.entries.forEach { p["master.${it.name.lowercase()}.on"] = engine.master.isOn(it).toString() }
+        p["master.bypass"] = engine.master.bypass.toString()
+
         dataDir.mkdirs()
         val tmp = File(dataDir, "studio.properties.tmp")
         tmp.outputStream().use { p.store(it, "VTLO 3O3 desktop state") }
         if (!tmp.renameTo(stateFile)) {
             stateFile.delete(); tmp.renameTo(stateFile)
         }
+    }
+
+    private fun restoreMaster() {
+        val m = engine.master
+        com.vtlo.master.MasterParam.entries.forEach { m.set(it, f("master.${it.key}", it.default)) }
+        com.vtlo.master.MasterSection.entries.forEach { m.setOn(it, props.getProperty("master.${it.name.lowercase()}.on")?.toBoolean() ?: true) }
+        m.bypass = props.getProperty("master.bypass").toBoolean()
     }
 
     private fun restoreFx() {
@@ -181,6 +193,7 @@ class Studio(private val dataDir: File, val sampleRate: Int = pickOutputRate()) 
         for (t in 0 until Kit.TRACKS) {
             TrackParam.entries.forEach { props["$k.t$t.${it.key}"] = e.get(t, it).toString() }
             props["$k.t$t.kit"] = e.kit(t).name
+            props["$k.t$t.sample"] = e.sampleName(t)
             props["$k.t$t.mute"] = e.isMuted(t).toString()
         }
     }
@@ -194,13 +207,16 @@ class Studio(private val dataDir: File, val sampleRate: Int = pickOutputRate()) 
         return true
     }
 
-    private fun restoreDrums(e: DrumEngine, k: String, number: Int): Boolean {
+    private fun restoreDrums(e: DrumEngine, k: String): Boolean {
         val data = props.getProperty("$k.patterns") ?: return false
         if (!e.bank.deserialize(data)) return false
         DrumParam.entries.forEach { e.set(it, f("$k.${it.key}", it.default)) }
         for (t in 0 until Kit.TRACKS) {
             TrackParam.entries.forEach { e.set(t, it, f("$k.t$t.${it.key}", it.default)) }
-            e.setKit(t, Kit.fit(number, Kit.entries.firstOrNull { it.name == props.getProperty("$k.t$t.kit") } ?: Kit.TR909))
+            // Saves from before the kit library was regrouped name FCK, BAS and MIX: the kick and bass banks now.
+            val kit = when (val n = props.getProperty("$k.t$t.kit")) { "FCK", "MIX" -> Kit.KICK; "BAS" -> Kit.BASS; else -> Kit.named(n) } ?: Kit.TR909
+            val sample = kit.samples.indexOf(props.getProperty("$k.t$t.sample"))
+            if (sample >= 0) e.setSound(t, kit, sample) else e.setKit(t, kit)
             e.setMuted(t, props.getProperty("$k.t$t.mute").toBoolean())
         }
         e.selectedPattern = (props.getProperty("$k.selected")?.toIntOrNull() ?: 0).coerceIn(0, StepPatternBank.PATTERNS - 1)
@@ -233,7 +249,7 @@ class Studio(private val dataDir: File, val sampleRate: Int = pickOutputRate()) 
         private val LEGACY_ORDER = listOf("bass", "drums", "sampler", "bass2", "drums2")
 
         /** Bump when the bundled kits change so the converted cache is rebuilt. */
-        private const val CACHE_KEY = "v2"
+        private const val CACHE_KEY = "v3"
 
         /** %APPDATA%\VTLO 3O3 on Windows, ~/.vtlo-3o3 elsewhere. */
         fun defaultDataDir(): File {

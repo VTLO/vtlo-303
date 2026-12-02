@@ -3,6 +3,7 @@ package com.vtlo.desktop
 import com.vtlo.desktop.ui.BassScreen
 import com.vtlo.desktop.ui.DrumScreen
 import com.vtlo.desktop.ui.FxScreen
+import com.vtlo.desktop.ui.MasterScreen
 import com.vtlo.desktop.ui.SamplerScreen
 import com.vtlo.desktop.ui.StudioWindow
 import java.io.File
@@ -26,7 +27,7 @@ fun main(args: Array<String>) {
         val dataDir = if (video != null) File(video, "data") else if (shots != null) File(shots, "data") else Studio.defaultDataDir()
         val studio = if (video != null) Studio(dataDir, sampleRate = 48000).also { it.props["ui.guideSeen"] = "true" } else Studio(dataDir)
         if (video != null && scenario != "live") GuideMusic.setUp(studio) // before the window, so the screens show the programmed patterns
-        val window = StudioWindow(studio) { host -> listOf(BassScreen(host), BassScreen(host, 2), BassScreen(host, 3), BassScreen(host, 4), DrumScreen(host), DrumScreen(host, 2), SamplerScreen(host), FxScreen(host)) }
+        val window = StudioWindow(studio) { host -> listOf(BassScreen(host), BassScreen(host, 2), BassScreen(host, 3), BassScreen(host, 4), DrumScreen(host), SamplerScreen(host), FxScreen(host), MasterScreen(host)) }
         if (video != null) {
             // The video guide: a scripted session on a fresh studio, off the UI thread so frames can be paced in real time.
             Thread({
@@ -46,7 +47,7 @@ fun main(args: Array<String>) {
             val w = 2400
             val h = (w * StudioWindow.DH / StudioWindow.DW).toInt()
             val hDeck = (w * (StudioWindow.DH + 203f) / StudioWindow.DW).toInt()
-            listOf("bass", "bass2", "wobble", "voxsynth", "drums", "drums2", "sampler", "fx").forEachIndexed { i, name ->
+            listOf("bass", "bass2", "wobble", "voxsynth", "drums", "sampler", "fx", "master").forEachIndexed { i, name ->
                 play(1.9)
                 ImageIO.write(window.snapshot(w, h, i), "png", File(shots, "desktop-$name.png"))
             }

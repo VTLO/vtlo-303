@@ -49,13 +49,33 @@ class DrumEngineTest {
     }
 
     @Test
-    fun everyKitSampleLoads() {
-        for (kit in Kit.entries) for (t in 0 until Kit.TRACKS) {
-            val d = samples.get(kit, t)
-            var peak = 0f
-            for (v in d) peak = maxOf(peak, abs(v))
-            assertTrue("${kit.label} ${kit.files[t]} is silent", peak > 0.05f)
-            assertTrue("${kit.label} ${kit.files[t]} too short", d.size > FS / 100)
+    fun everyKitSampleLoadsAndIsMasteredToItsLoudness() {
+        var count = 0
+        for (kit in Kit.entries) {
+            assertEquals("${kit.name}: eight default sounds", 8, kit.defaults.size)
+            for (i in kit.samples.indices) {
+                val d = samples.get(kit, i)
+                val name = "${kit.title} / ${kit.samples[i]}"
+                var peak = 0f
+                for (v in d) peak = maxOf(peak, abs(v))
+                val head = d.copyOf(minOf(d.size, FS / 4))
+                val rms = Math.sqrt(head.sumOf { (it * it).toDouble() } / head.size)
+                assertTrue("$name is silent", peak > 0.05f)
+                assertTrue("$name too short", d.size > FS / 100)
+                // Mastered: every sound sits between -2.5 and -16 dBFS peak and is never louder than -11 dBFS RMS.
+                assertTrue("$name peak ${20 * log10(peak.toDouble())} dBFS", peak < 0.75f && peak > 0.15f)
+                assertTrue("$name rms ${20 * log10(rms)} dBFS", rms < 0.28)
+                count++
+            }
+        }
+        assertTrue("at least 140 sounds, got $count", count >= 140)
+    }
+
+    @Test
+    fun kitNamesAreUniqueAndSamplesNamedForWhatTheyAre() {
+        for (kit in Kit.entries) {
+            assertEquals("${kit.name}: duplicate sample names", kit.samples.size, kit.samples.toSet().size)
+            for (s in kit.samples) assertTrue("$s: names are words, not codes", s.length >= 4 && s.first().isUpperCase())
         }
     }
 

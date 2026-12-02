@@ -20,7 +20,7 @@ import kotlin.math.sin
  * playhead, pink for emphasis (an accented hit, a clip) and a periwinkle for audio. Flat surfaces, thin edges.
  */
 object Colors {
-    val chassis = Color(0x161616)
+    val chassis = Color(0x2F2F2F)
     val panel = Color(0x2A2A2A)
     val panelShade = Color(0x242424)
     val panelEdge = Color(0x3E3E3E)
@@ -50,6 +50,28 @@ object Colors {
     val onAccent = Color(0x141414)
     val panelText = Color(0xA8A8A8)
     val display = Color(0x0F0F0F)
+
+    // The light "device" look: grey cards with dark text, yellow for what is on, cyan value arcs.
+    val lightPanel = Color(0xC8C8C8)
+    val lightHeader = Color(0xB6B6B6)
+    val lightEdge = Color(0x8A8A8A)
+    val lightInk = Color(0x1E1E1E)
+    val lightMuted = Color(0x4A4A4A)
+    val lightButton = Color(0xDCDCDC)
+    val lightButtonDown = Color(0xBDBDBD)
+    val lightTrack = Color(0xA6A6A6)
+    val live = Color(0xF7B73C)
+    val liveDown = Color(0xDFA02A)
+    val arc = Color(0x3FD3E3)
+}
+
+/**
+ * Which parts of the page are light device cards: widgets look up their own position to pick the light or the dark
+ * drawing, so a knob or a button looks right whichever kind of panel it sits on. Set by the window before painting.
+ */
+object Surface {
+    @Volatile var panels: List<PanelBox> = emptyList()
+    fun isLight(x: Float, y: Float): Boolean = panels.lastOrNull { it.contains(x, y) }?.light == true
 }
 
 fun font(size: Float, bold: Boolean = true): Font = Font(Font.SANS_SERIF, if (bold) Font.BOLD else Font.PLAIN, 1).deriveFont(size)
@@ -93,6 +115,9 @@ class Press(val x: Float, val y: Float, val right: Boolean, val clicks: Int, val
 
 /** A control on the scaled canvas, positioned in design units. */
 abstract class Widget {
+    /** True when this widget sits on a light device card. */
+    protected fun onLight() = Surface.isLight(x + w / 2, y + h / 2)
+
     var x = 0f
     var y = 0f
     var w = 0f
@@ -118,22 +143,54 @@ abstract class Widget {
 /** Titled panel background; the title may change (selected pad, track…). */
 class PanelBox(var title: () -> String) : Widget() {
     override val interactive = false
+
+    /** Parameter devices are light cards; sequencers, pads, keyboards and displays are dark. */
+    val light: Boolean
+        get() {
+            val t = title()
+            return DARK_TITLES.none { t.startsWith(it) }
+        }
+
     override fun paint(g: Graphics2D) {
-        g.roundRect(x, y, w, h, 5f, Colors.panel, Colors.panelEdge)
-        // The device title bar: a darker strip with a small power dot, like a rack device.
         val clip = g.clip
-        g.clip(RoundRectangle2D.Float(x, y, w, h, 10f, 10f))
-        g.color = Colors.panelHeader
-        g.fillRect(x.toInt(), y.toInt(), w.toInt() + 1, 22)
-        g.clip = clip
-        g.dot(x + 13f, y + 11f, 4f, Colors.accent)
-        g.textLeft(title(), x + 24f, y + 15f, font(10.5f), Colors.ink)
+        if (light) {
+            g.roundRect(x, y, w, h, 6f, Colors.lightPanel, Colors.lightEdge)
+            g.clip(RoundRectangle2D.Float(x, y, w, h, 12f, 12f))
+            g.color = Colors.lightHeader
+            g.fillRect(x.toInt(), y.toInt(), w.toInt() + 1, 22)
+            g.color = Colors.lightEdge
+            g.fillRect(x.toInt(), y.toInt() + 22, w.toInt() + 1, 1)
+            g.clip = clip
+            g.dot(x + 13f, y + 11f, 5.4f, Colors.lightInk)
+            g.dot(x + 13f, y + 11f, 4.2f, Colors.accent)
+            g.textLeft(title(), x + 25f, y + 15f, font(10.5f), Colors.lightInk)
+        } else {
+            g.roundRect(x, y, w, h, 6f, Colors.panel, Colors.panelEdge)
+            g.clip(RoundRectangle2D.Float(x, y, w, h, 12f, 12f))
+            g.color = Colors.panelHeader
+            g.fillRect(x.toInt(), y.toInt(), w.toInt() + 1, 22)
+            g.clip = clip
+            g.dot(x + 13f, y + 11f, 4f, Colors.accent)
+            g.textLeft(title(), x + 24f, y + 15f, font(10.5f), Colors.ink)
+        }
     }
+
+    private companion object {
+        val DARK_TITLES = listOf("SEQUENCER", "KEYBOARD", "STEP", "PATTERN", "UTILITY", "PADS", "LOUDNESS", "VOICE  →", "FILTER")
+    }
+}
+
+/** The dark-on-light version of a text colour used on the dark chassis. */
+fun lightOf(c: Color): Color = when (c) {
+    Colors.inkMuted, Colors.panelText -> Colors.lightMuted
+    Colors.accent -> Color(0xA85A00)
+    Colors.ink, Colors.buttonText -> Colors.lightInk
+    else -> c
 }
 
 class TextBox(var text: () -> String, val size: Float, val color: Color, val bold: Boolean = true) : Widget() {
     override val interactive = false
-    override fun paint(g: Graphics2D) = g.textLeft(text(), x, y + h * 0.8f, font(size, bold), color)
+    override fun paint(g: Graphics2D) = g.textLeft(text(), x, y + h * 0.8f, font(size, bold), if (onLight()) lightOf(color) else color)
 }
 
 /** Seven-segment style tempo readout. */
@@ -171,25 +228,27 @@ class Knob(
     }
 
     override fun paint(g: Graphics2D) {
+        val light = onLight()
         val cx = x + w / 2
         val r = min(w * 0.3f, (h - 34f) * 0.38f)
         val cy = y + 16f + (h - 34f) / 2
-        g.textCentered(label, cx, y + 11f, g.fit(label, 10f, w - 2, false), Colors.inkMuted)
+        g.textCentered(label, cx, y + 11f, g.fit(label, 10f, w - 2, false), if (light) Colors.lightMuted else Colors.inkMuted)
         val ar = r * 1.22f
         g.stroke = BasicStroke(3.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-        g.color = Color(0x3A3A3A)
+        g.color = if (light) Colors.lightTrack else Color(0x3A3A3A)
         g.draw(Arc2D.Float(cx - ar, cy - ar, ar * 2, ar * 2, 225f, -270f, Arc2D.OPEN))
-        g.color = if (dragging) Colors.accent else Colors.teal
+        g.color = if (dragging) (if (light) Colors.liveDown else Colors.accent) else (if (light) Colors.arc else Colors.teal)
         if (value > 0.004f) g.draw(Arc2D.Float(cx - ar, cy - ar, ar * 2, ar * 2, 225f, -270f * value, Arc2D.OPEN))
-        g.dot(cx, cy, r, Colors.knobBody)
+        g.dot(cx, cy, r, if (light) Color(0xD9D9D9) else Colors.knobBody)
         g.stroke = BasicStroke(1.4f)
-        g.color = Colors.knobRim
+        g.color = if (light) Color(0x5E5E5E) else Colors.knobRim
         g.draw(Ellipse2D.Float(cx - r + 0.7f, cy - r + 0.7f, (r - 0.7f) * 2, (r - 0.7f) * 2))
         val a = Math.toRadians(225.0 - 270.0 * value)
         g.stroke = BasicStroke(2.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-        g.color = if (dragging) Colors.accent else Colors.pointer
+        g.color = if (dragging) (if (light) Colors.liveDown else Colors.accent) else (if (light) Colors.lightInk else Colors.pointer)
         g.draw(Line2D.Double(cx + cos(a) * r * 0.2, cy - sin(a) * r * 0.2, cx + cos(a) * r * 0.82, cy - sin(a) * r * 0.82))
-        g.textCentered(format(value), cx, y + h - 4f, font(11f, false), if (dragging) Colors.accent else Colors.ink)
+        val txt = format(value)
+        g.textCentered(txt, cx, y + h - 4f, g.fit(txt, 11f, w - 2f, false), if (dragging) (if (light) Color(0xA85A00) else Colors.accent) else (if (light) Colors.lightInk else Colors.ink))
     }
 
     override fun press(p: Press): Boolean {
@@ -241,6 +300,17 @@ class Pad(
     override val tooltip get() = hint
 
     override fun paint(g: Graphics2D) {
+        if (onLight()) {
+            // On a light card: a light button with a dark label; yellow when on.
+            val bg = when {
+                active -> if (down) Colors.liveDown else Colors.live
+                down -> Colors.lightButtonDown
+                else -> Colors.lightButton
+            }
+            g.roundRect(x + 1.5f, y + 1.5f, w - 3, h - 3, 4f, bg, if (active) Color(0xB07A12) else Colors.lightEdge)
+            g.textCentered(text, x + w / 2, y + h / 2 + 4.5f, g.fit(text, 12f, w - 10), Colors.lightInk)
+            return
+        }
         // Flat buttons; what is on is filled with the accent colour and carries dark text.
         val bg = when {
             active -> if (down) Color(0xE08A22) else Colors.accent
@@ -345,6 +415,28 @@ class Ruler(var current: () -> Int, var length: () -> Int) : Widget() {
 }
 
 /** Track selector with hit LED and a small tag; red outline when selected. */
+/** A drop-down: a caption, the current choice and a chevron; a click opens the list. */
+class Dropdown(private val caption: String, private val value: () -> String, override val tooltip: String?, private val onOpen: (Dropdown) -> Unit) : Widget() {
+    private var down = false
+
+    override fun paint(g: Graphics2D) {
+        val light = onLight()
+        g.roundRect(x + 1.5f, y + 1.5f, w - 3, h - 3, 4f, if (light) (if (down) Colors.lightButtonDown else Colors.lightButton) else (if (down) Colors.buttonPressed else Colors.button), if (light) Colors.lightEdge else Color(0x242424))
+        g.textLeft(caption, x + 8f, y + 12f, font(8f, false), if (light) Colors.lightMuted else Colors.panelText)
+        g.textLeft(value(), x + 8f, y + h - 9f, g.fit(value(), 12f, w - 30f), if (light) Colors.lightInk else Colors.buttonText)
+        val cx = x + w - 11f
+        val cy = y + h - 12f
+        g.color = if (light) Colors.lightMuted else Colors.panelText
+        g.fill(java.awt.geom.Path2D.Float().apply { moveTo(cx - 3.5f, cy - 2f); lineTo(cx + 3.5f, cy - 2f); lineTo(cx, cy + 2.5f); closePath() })
+    }
+
+    override fun press(p: Press): Boolean { down = true; return true }
+    override fun release(px: Float, py: Float) {
+        if (down && contains(px, py)) onOpen(this)
+        down = false
+    }
+}
+
 class TrackPad(private val onClick: () -> Unit) : Widget() {
     var name = ""
     var tag = ""
@@ -357,10 +449,11 @@ class TrackPad(private val onClick: () -> Unit) : Widget() {
         g.roundRect(x + 1.5f, y + 1.5f, w - 3, h - 3, 4f, if (lit) Colors.buttonPressed else Colors.button,
             if (selected) Colors.accent else Color(0x242424), if (selected) 2.2f else 1f)
         g.dot(x + 10f, y + h / 2, 3.5f, if (lit) Colors.teal else Color(0x555555))
-        g.textLeft(name, x + 18f, y + h / 2 + 4.5f, font(min(12f, h * 0.45f)), Colors.buttonText)
         val f = font(8f, false)
         g.font = f
-        g.textLeft(tag, x + w - 6f - g.fontMetrics.stringWidth(tag), y + h / 2 + 3f, f, Colors.panelText)
+        val tw = g.fontMetrics.stringWidth(tag)
+        g.textLeft(name, x + 18f, y + h / 2 + 4.5f, g.fit(name, min(12f, h * 0.45f), w - 26f - tw), Colors.buttonText)
+        g.textLeft(tag, x + w - 6f - tw, y + h / 2 + 3f, f, Colors.panelText)
     }
 
     override fun press(p: Press): Boolean {

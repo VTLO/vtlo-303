@@ -8,97 +8,61 @@ import java.io.InputStream
 import java.io.OutputStream
 
 /**
- * The three drum machines. Every kit maps its sounds onto the same eight track
- * roles so patterns keep their meaning when the kit changes:
- * kick, snare, tom, clap (606: high tom), rim, closed hat, open hat, cymbal (909: ride).
+ * The drum kits: the classic machines (TR-606, 808, 909, 707, 505, LinnDrum, DMX) and the sample-pack kits
+ * (Frenchcore, Hardtek, drum and bass, a kick bank, bass hits). A kit is a named list of samples; a track plays
+ * any sample of any kit. [defaults] are the kit's sounds for the eight track roles, so a pattern keeps its meaning
+ * when the kit changes: kick, snare, tom, clap, rim, closed hat, open hat, cymbal (the kick bank and the bass kit
+ * use each track for another hit).
+ *
+ * The table is generated from tools/build-kits.py, with the samples it builds into the kits folder.
  */
-enum class Kit(val label: String, val files: List<String>, val trackNames: List<String>) {
-    TR606(
-        "606",
-        listOf("Bass", "Snare", "Tom_Lo", "Tom_Hi", "Rim", "HH_Closed", "HH_Open", "Cymbal"),
-        listOf("BD", "SD", "LT", "HT", "RS", "CH", "OH", "CY"),
-    ),
-    TR808(
-        "808",
-        listOf("Bass", "Snare", "Tom", "Claps", "Rim", "HH_Closed", "HH_Open", "Cymbal"),
-        listOf("BD", "SD", "TOM", "CP", "RS", "CH", "OH", "CY"),
-    ),
-    TR909(
-        "909",
-        listOf("Bass", "Snare", "Tom", "Claps", "Rim", "HH_Closed", "HH_Open", "Ride"),
-        listOf("BD", "SD", "TOM", "CP", "RS", "CH", "OH", "RD"),
-    ),
+enum class Kit(val label: String, val title: String, val samples: List<String>, val defaults: List<Int>) {
+    // <generated kits> (tools/build-kits.py)
+    TR606("606", "Roland TR-606", listOf("Kick", "Snare", "Low Tom", "High Tom", "Rimshot", "Closed Hat", "Open Hat", "Cymbal"), listOf(0, 1, 2, 3, 4, 5, 6, 7)),
+    TR808("808", "Roland TR-808", listOf("Kick", "Snare", "Mid Tom", "Clap", "Rimshot", "Closed Hat", "Open Hat", "Cymbal", "Kick Short", "Kick Long", "Snare Long", "Low Tom", "High Tom", "Cowbell", "Clave", "Maracas"), listOf(0, 1, 2, 3, 4, 5, 6, 7)),
+    TR909("909", "Roland TR-909", listOf("Kick", "Snare", "Mid Tom", "Clap", "Rimshot", "Closed Hat", "Open Hat", "Ride", "Kick Short", "Kick Long", "Snare 2", "Low Tom", "High Tom", "Open Hat Short", "Crash"), listOf(0, 1, 2, 3, 4, 5, 6, 7)),
+    TR707("707", "Roland TR-707", listOf("Kick", "Snare", "Mid Tom", "Clap", "Rimshot", "Closed Hat", "Open Hat", "Crash", "Kick 2", "Snare 2", "Low Tom", "High Tom", "Cowbell", "Tambourine"), listOf(0, 1, 2, 3, 4, 5, 6, 7)),
+    TR505("505", "Roland TR-505", listOf("Kick", "Snare", "Mid Tom", "Clap", "Rimshot", "Closed Hat", "Open Hat", "Crash", "Low Tom", "High Tom", "Ride", "Cowbell High", "Cowbell Low", "Conga High", "Conga Low", "Timbale"), listOf(0, 1, 2, 3, 4, 5, 6, 7)),
+    LINN("LINN", "LinnDrum", listOf("Kick", "Snare", "Mid Tom", "Clap", "Sidestick", "Closed Hat", "Open Hat", "Ride", "Snare 2", "Low Tom", "High Tom", "Crash", "Cowbell", "Conga High", "Conga Low", "Cabasa", "Tambourine"), listOf(0, 1, 2, 3, 4, 5, 6, 7)),
+    DMX("DMX", "Oberheim DMX", listOf("Kick", "Snare", "Mid Tom", "Clap", "Rimshot", "Closed Hat", "Open Hat", "Ride", "Kick 2", "Snare 2", "Low Tom", "High Tom", "Crash", "Cabasa", "Tambourine", "Timbale"), listOf(0, 1, 2, 3, 4, 5, 6, 7)),
+    FRC("FRNC", "Frenchcore", listOf("Kick F1", "Snare", "Kick E1", "Perc 1", "Perc 2", "Closed Hat", "Open Hat", "Shaker"), listOf(0, 1, 2, 3, 4, 5, 6, 7)),
+    HTK("HTK", "Hardtek", listOf("Kick 36", "Snare", "Kick 48", "Perc 1", "Perc 2", "Closed Hat", "Open Hat", "Sub Kick"), listOf(0, 1, 2, 3, 4, 5, 6, 7)),
+    DNB("DNB", "Drum and Bass", listOf("Kick Damn", "Snare", "Kick Break", "Kick Crime", "Kick Rack", "Closed Hat", "Open Hat", "Shaker"), listOf(0, 1, 2, 3, 4, 5, 6, 7)),
+    KICK("KICK", "Kick Bank", listOf("Kick F1 A", "Kick F1 B", "Kick G1 A", "Kick G1 B", "Kick E1", "Kick E2", "Kick D2", "Kick Hard", "Kick Soft", "Kick 49", "Kick 50", "Kick Acoustic", "Kick Rack"), listOf(0, 1, 2, 3, 4, 5, 6, 7)),
+    BASS("BASS", "Bass Hits", listOf("Bass Reese", "Bass Dark", "Bass Cerbera", "Bass Crystal", "Bass Dro", "Bass Vanished", "Bass Saw", "Bass Spinz", "Bass Bubble", "Bass Live", "Bass Acoustic"), listOf(0, 1, 2, 3, 4, 5, 6, 7));
+    // </generated kits>
 
-    // The extra kits of DRUMS 2, built from sample packs (see tools/build-kits.py). Same track roles as the
-    // factory kits (kick, snare, tom, clap, rim, closed hat, open hat, cymbal) where a kit has them, so a pattern
-    // keeps its meaning when the kit changes; the kick banks and bass kits use each track for another hit.
-    /** Frenchcore: a distorted long kick, a snare, percussion hits and hats sliced from loops. */
-    FRC(
-        "FRC",
-        listOf("F1", "SD", "E1", "PC1", "PC2", "CH", "OH", "SHK"),
-        listOf("F1", "SD", "E1", "PC1", "PC2", "CH", "OH", "SHK"),
-    ),
-    /** Hardtek: short hard kicks and a tuned snare. */
-    HTK(
-        "HTK",
-        listOf("K36", "SD", "K48", "PC1", "PC2", "CH", "OH", "SUB"),
-        listOf("K36", "SD", "K48", "PC1", "PC2", "CH", "OH", "SUB"),
-    ),
-    /** Drum and bass, dubstep: long sub kicks, a breakbeat kick, short punches. */
-    DNB(
-        "DNB",
-        listOf("DMN", "SD", "BRK", "CRM", "RCK", "CH", "OH", "SHK"),
-        listOf("DMN", "SD", "BRK", "CRM", "RCK", "CH", "OH", "SHK"),
-    ),
-    /** Frenchcore kick bank: seven tuned kicks and one hardtek kick. */
-    FCK(
-        "FCK",
-        listOf("F1A", "F1B", "G1A", "G1B", "E1", "E2", "D2", "L10"),
-        listOf("F1A", "F1B", "G1A", "G1B", "E1", "E2", "D2", "L10"),
-    ),
-    /** Bass hits: eight sustained bass sounds, played pitched from the TUNE knob or the pads. */
-    BAS(
-        "BAS",
-        listOf("REES", "DARK", "CERB", "CRYS", "DRO", "VANI", "SAW", "SPNZ"),
-        listOf("REES", "DARK", "CERB", "CRYS", "DRO", "VANI", "SAW", "SPNZ"),
-    ),
-    /** Three more bass hits and five kicks. */
-    MIX(
-        "MIX",
-        listOf("BUBL", "LIVE", "ACOU", "L11", "K49", "K50", "KAC", "RACK"),
-        listOf("BUBL", "LIVE", "ACOU", "L11", "K49", "K50", "KAC", "RACK"),
-    );
+    /** The default sample of [track]. */
+    fun defaultSample(track: Int): Int = defaults[track.coerceIn(0, defaults.size - 1)]
 
-    fun assetPath(track: Int) = "kits/$label/${files[track]}.wav"
+    fun assetPath(sample: Int) = "kits/$name/${samples[sample]}.wav"
 
     companion object {
         const val TRACKS = 8
         const val CLOSED_HAT = 5
         const val OPEN_HAT = 6
 
-        /** The kits of DRUMS 1: the classic machines. */
-        val FACTORY = listOf(TR606, TR808, TR909)
+        /** The kit called [name] (its enum name), or null. */
+        fun named(name: String?): Kit? = entries.firstOrNull { it.name == name }
 
-        /** The kits of DRUMS 2: the sample-pack kits. */
-        val EXTRA = listOf(FRC, HTK, DNB, FCK, BAS, MIX)
+        /** Every sound of every kit, in order: the index used by [SampleBank]. */
+        val total: Int by lazy { entries.sumOf { it.samples.size } }
 
-        /** The kits that drum machine [number] (1 or 2) offers. */
-        fun forMachine(number: Int): List<Kit> = if (number == 1) FACTORY else EXTRA
-
-        /** [kit] if machine [number] offers it, else that machine's first kit (a save from before DRUMS 2 changed). */
-        fun fit(number: Int, kit: Kit): Kit = if (kit in forMachine(number)) kit else forMachine(number)[0]
+        /** The position of the first sample of [kit] in the flat list of every sound. */
+        fun offset(kit: Kit): Int = entries.take(kit.ordinal).sumOf { it.samples.size }
     }
 }
 
 /** Every kit's samples, converted to one output rate. Immutable once built. */
 class SampleBank private constructor(val sampleRate: Int, private val samples: Array<Array<FloatArray>>) {
-    fun get(kit: Kit, track: Int): FloatArray = samples[kit.ordinal][track]
+    fun get(kit: Kit, sample: Int): FloatArray = samples[kit.ordinal][sample.coerceIn(0, samples[kit.ordinal].size - 1)]
 
     /** Writes the converted samples so later launches can skip resampling. */
     fun writeTo(out: OutputStream) {
         val d = DataOutputStream(out.buffered())
         d.writeInt(CACHE_VERSION)
         d.writeInt(sampleRate)
+        d.writeInt(Kit.total)
         for (kit in samples) for (data in kit) {
             d.writeInt(data.size)
             for (v in data) d.writeFloat(v)
@@ -107,25 +71,25 @@ class SampleBank private constructor(val sampleRate: Int, private val samples: A
     }
 
     companion object {
-        private const val CACHE_VERSION = 2
+        private const val CACHE_VERSION = 3
 
-        /** Reads a bank written by [writeTo]; null if it is for another rate or version. */
+        /** Reads a bank written by [writeTo]; null if it is for another rate, version or kit library. */
         fun readFrom(input: InputStream, sampleRate: Int): SampleBank? {
             val d = DataInputStream(input.buffered())
-            if (d.readInt() != CACHE_VERSION || d.readInt() != sampleRate) return null
-            return SampleBank(sampleRate, Array(Kit.entries.size) {
-                Array(Kit.TRACKS) { FloatArray(d.readInt()).also { a -> for (i in a.indices) a[i] = d.readFloat() } }
+            if (d.readInt() != CACHE_VERSION || d.readInt() != sampleRate || d.readInt() != Kit.total) return null
+            return SampleBank(sampleRate, Array(Kit.entries.size) { k ->
+                Array(Kit.entries[k].samples.size) { FloatArray(d.readInt()).also { a -> for (i in a.indices) a[i] = d.readFloat() } }
             })
         }
 
-        /** @param open opens an asset path such as `kits/909/Bass.wav`. */
+        /** @param open opens an asset path such as `kits/TR909/Kick.wav`. */
         fun load(sampleRate: Int, open: (String) -> InputStream): SampleBank = SampleBank(
             sampleRate,
             Array(Kit.entries.size) { k ->
                 val kit = Kit.entries[k]
-                Array(Kit.TRACKS) { t ->
-                    val s = open(kit.assetPath(t)).use(WavReader::read)
-                    Resampler.resample(s.data, s.sampleRate, sampleRate)
+                Array(kit.samples.size) { s ->
+                    val w = open(kit.assetPath(s)).use(WavReader::read)
+                    Resampler.resample(w.data, w.sampleRate, sampleRate)
                 }
             }
         )

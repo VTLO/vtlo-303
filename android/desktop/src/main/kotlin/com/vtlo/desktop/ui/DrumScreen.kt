@@ -10,25 +10,37 @@ import com.vtlo.drums.dsp.TrackParam
 import kotlin.math.roundToInt
 
 /** The drum machine page: kits, track and master knobs, the 8×16 grid. */
-class DrumScreen(host: Host, private val number: Int = 1) : Screen(host) {
-    private val engine = if (number == 1) host.studio.drums else host.studio.drums2
-    private val kits = Kit.forMachine(number)
+class DrumScreen(host: Host) : Screen(host) {
+    /** The two drum layers, A and B, share this one page; the pads in the header switch between them. */
+    private val engines = listOf(host.studio.drums, host.studio.drums2)
+    var layer = host.studio.props.getProperty("ui.drumLayer")?.toIntOrNull()?.coerceIn(0, 1) ?: 0
+        private set
+
+    /** The index of the studio part the page plays now (drums 1 or drums 2). */
+    val partIndex: Int get() = 4 + layer
+    private val engine get() = engines[layer]
+    private val kits = Kit.entries
     private val bank: StepPatternBank get() = engine.bank
     private val pattern get() = engine.selectedPattern
 
-    private var selectedTrack = 0
+    private val selected = IntArray(2)
+    private var selectedTrack: Int
+        get() = selected[layer]
+        set(v) { selected[layer] = v }
     private var clipboard: IntArray? = null
     private var undo: IntArray? = null
     private var lastStep = -2
     private var frameCount = 0
     private val seenHits = IntArray(Kit.TRACKS) { engine.hits.get(it) }
+    private val layerPads = ArrayList<Pad>()
+    private lateinit var kitBox: Dropdown
+    private lateinit var kitAll: Dropdown
+    private lateinit var soundBox: Dropdown
     private val litUntil = LongArray(Kit.TRACKS)
 
     private val master = HashMap<DrumParam, Knob>()
     private val trackKnobs = HashMap<TrackParam, Knob>()
-    private lateinit var kitKnob: Knob
     private lateinit var lengthKnob: Knob
-    private val kitPads = ArrayList<Pad>()
     private val mutes = ArrayList<Pad>()
     private val names = ArrayList<TrackPad>()
     private val cells = Array(Kit.TRACKS) { ArrayList<GridStep>() }
@@ -39,21 +51,17 @@ class DrumScreen(host: Host, private val number: Int = 1) : Screen(host) {
 
     init {
         val t = TOP
-        add(TextBox({ "VTLO DRUMS" + if (number > 1) " $number" else "" }, 22f, Colors.panelText), 16f, t + 4, 300f, 28f)
+        add(TextBox({ "VTLO DRUMS" }, 22f, Colors.panelText), 16f, t + 4, 300f, 28f)
         add(TextBox({ "COMPUTER CONTROLLED  ·  RHYTHM" }, 10f, Colors.red), 16f, t + 32, 320f, 14f)
-        // The classic machines on DRUMS 1 (three wide pads), the six sample-pack kits on DRUMS 2 (six narrow ones).
-        val narrow = kits.size > 3
-        kits.forEachIndexed { i, kit ->
-            kitPads.add(add(Pad(kit.label, led = true, dark = false, hint = "All tracks: ${kit.label} kit") {
-                for (tr in 0 until Kit.TRACKS) engine.setKit(tr, kit)
-                refreshTracks()
-            }, if (narrow) 468f + i * 44f else 500f + i * 78f, t + 6, if (narrow) 40f else 72f, 46f))
-        }
+        // Two layers share the page: A and B play together, each with its own sequencer, kits and pads.
+        for (i in 0..1) layerPads.add(add(Pad("LAYER ${"AB"[i]}", led = true, dark = false, hint = "Drum layer ${"AB"[i]}: its own patterns, sounds and pads (the mix strip has D1 and D2)") { setLayer(i) },
+            350f + i * 62f, t + 6, 58f, 46f))
+        kitAll = add(Dropdown("ALL TRACKS", { val k0 = engine.kit(0); if ((1 until Kit.TRACKS).all { engine.kit(it) == k0 }) k0.title else "Mixed kits" }, "Put one kit on all eight tracks") { openKits(it, all = true) }, 480f, t + 6, 120f, 46f)
         add(BpmDisplay { DrumParam.normToBpm(engine.get(DrumParam.TEMPO)).roundToInt() }, 744f, t + 8, 90f, 40f)
         run = add(Pad("RUN", led = true, hint = "Start/stop all instruments (Space)") { host.toggleTransport() }, 842f, t + 6, 150f, 46f)
 
         val y1 = t + 60
-        add(PanelBox { val k = engine.kit(selectedTrack); "TRACK · ${k.trackNames[selectedTrack]} · ${k.label}" }, 8f, y1, 360f, 140f)
+        add(PanelBox { "TRACK · ${engine.sampleName(selectedTrack)} · ${engine.kit(selectedTrack).label}" }, 8f, y1, 396f, 140f)
         val tk = listOf<Triple<TrackParam, String, (Float) -> String>>(
             Triple(TrackParam.LEVEL, "LEVEL", ::pct),
             Triple(TrackParam.TUNE, "TUNE") { v -> val st = ((v - 0.5f) * 24f).roundToInt(); (if (st > 0) "+" else "") + st },
@@ -61,13 +69,13 @@ class DrumScreen(host: Host, private val number: Int = 1) : Screen(host) {
             Triple(TrackParam.PAN, "PAN") { v -> val p = ((v - 0.5f) * 200).roundToInt(); if (p < 0) "L${-p}" else if (p > 0) "R$p" else "C" },
         )
         tk.forEachIndexed { i, (p, l, f) ->
-            trackKnobs[p] = add(Knob(l, p.default, f, { v -> engine.set(selectedTrack, p, v) }), 16f + i * 69f, y1 + 22, 69f, 114f)
+            trackKnobs[p] = add(Knob(l, p.default, f, { v -> engine.set(selectedTrack, p, v) }), 14f + i * 66f, y1 + 22, 66f, 114f)
         }
-        kitKnob = add(Knob("KIT", 1f, { v -> kits[kitIndex(v)].label }, { v ->
-            engine.setKit(selectedTrack, kits[kitIndex(v)]); refreshTracks()
-        }, detents = kits.size), 16f + 4 * 69f, y1 + 22, 69f, 114f)
+        // The sound on the selected track: any sample of any kit, like picking a sample for a pad of a drum rack.
+        kitBox = add(Dropdown("KIT", { engine.kit(selectedTrack).title }, "The kit this track takes its sound from") { openKits(it, all = false) }, 284f, y1 + 32, 112f, 46f)
+        soundBox = add(Dropdown("SOUND", { engine.sampleName(selectedTrack) }, "The sound: every kit has kicks, snares, hats, toms and more") { openSounds(it) }, 284f, y1 + 84f, 112f, 46f)
 
-        add(PanelBox { "MASTER · TEMPO" }, 376f, y1, 616f, 140f)
+        add(PanelBox { "MASTER · TEMPO" }, 412f, y1, 580f, 140f)
         val mk = listOf<Triple<DrumParam, String, (Float) -> String>>(
             Triple(DrumParam.ACCENT, "ACCENT", ::pct),
             Triple(DrumParam.DRIVE, "DRIVE", ::pct),
@@ -79,14 +87,14 @@ class DrumScreen(host: Host, private val number: Int = 1) : Screen(host) {
             Triple(DrumParam.SWING, "SWING") { v -> "${50 + (v * 20).roundToInt()}%" },
         )
         mk.forEachIndexed { i, (p, l, f) ->
-            master[p] = add(Knob(l, p.default, f, { v -> engine.set(p, v) }), 384f + i * 66.6f, y1 + 22, 66.6f, 114f)
+            master[p] = add(Knob(l, p.default, f, { v -> engine.set(p, v) }), 418f + i * 63.8f, y1 + 22, 63.8f, 114f)
         }
         lengthKnob = add(Knob("LENGTH", 1f, { v -> "${lengthFrom(v)}" }, { v ->
             bank.setLength(pattern, lengthFrom(v)); refreshSteps()
-        }, detents = StepPatternBank.STEPS), 384f + 8 * 66.6f, y1 + 22, 66.6f, 114f)
+        }, detents = StepPatternBank.STEPS), 418f + 8 * 63.8f, y1 + 22, 63.8f, 114f)
 
         val y2 = t + 208
-        add(PanelBox { "SEQUENCER · PATTERN ${patternLabel(pattern)}" }, 8f, y2, 984f, 282f)
+        add(PanelBox { "SEQUENCER · LAYER ${"AB"[layer]} · PATTERN ${patternLabel(pattern)}" }, 8f, y2, 984f, 282f)
         val gx = 152f
         val cw = (984f - gx) / 16
         ruler = add(Ruler({ if (host.playing && engine.playingPattern == pattern) engine.currentStep else -1 }, { bank.length(pattern) }),
@@ -96,7 +104,7 @@ class DrumScreen(host: Host, private val number: Int = 1) : Screen(host) {
             mutes.add(add(Pad("M", hint = "Mute this track") { engine.setMuted(tr, !engine.isMuted(tr)); refreshTracks() }, 16f, ry, 50f, 29.5f))
             names.add(add(TrackPad { selectedTrack = tr; engine.trigger(tr, false); refreshTracks() }, 68f, ry, 80f, 29.5f))
             for (s in 0 until StepPatternBank.STEPS) {
-                cells[tr].add(add(GridStep(s, { engine.kit(tr).trackNames[tr] }, {
+                cells[tr].add(add(GridStep(s, { engine.sampleName(tr) }, {
                     bank.toggle(pattern, tr, s)
                     if (!host.playing && bank.isOn(pattern, tr, s)) engine.trigger(tr, bank.isAccent(pattern, tr, s))
                     refreshSteps()
@@ -130,7 +138,35 @@ class DrumScreen(host: Host, private val number: Int = 1) : Screen(host) {
         utils.forEachIndexed { i, p -> add(p, 492f + i * 62f, y3 + 24, 62f, 48f) }
     }
 
-    private fun kitIndex(v: Float) = (v * (kits.size - 1)).roundToInt()
+    private fun setLayer(i: Int) {
+        if (i == layer) return
+        layer = i
+        host.studio.props["ui.drumLayer"] = i.toString()
+        for (t in 0 until Kit.TRACKS) seenHits[t] = engine.hits.get(t)
+        undo = null
+        lastStep = -2
+        refresh()
+        host.layerChanged()
+    }
+
+    private fun openKits(anchor: Widget, all: Boolean) {
+        host.popup(kits.map { "${it.title}  ·  ${it.samples.size} sounds" }, anchor.x, anchor.y + anchor.h) { i ->
+            if (all) for (tr in 0 until Kit.TRACKS) engine.setKit(tr, kits[i])
+            else engine.setSound(selectedTrack, kits[i], kits[i].defaultSample(selectedTrack).coerceAtMost(kits[i].samples.size - 1))
+            refreshTracks()
+            if (!host.playing) engine.trigger(selectedTrack, false)
+        }
+    }
+
+    private fun openSounds(anchor: Widget) {
+        val kit = engine.kit(selectedTrack)
+        host.popup(kit.samples, anchor.x, anchor.y + anchor.h) { i ->
+            engine.setSound(selectedTrack, kit, i)
+            refreshTracks()
+            engine.trigger(selectedTrack, false)
+        }
+    }
+
     private fun lengthFrom(v: Float) = 1 + (v * (StepPatternBank.STEPS - 1)).roundToInt()
 
     private fun selectPattern(p: Int) {
@@ -152,8 +188,8 @@ class DrumScreen(host: Host, private val number: Int = 1) : Screen(host) {
     }
 
     private fun presetMenu(anchor: Pad) {
-        val presets = DrumPresets.forMachine(number)
-        host.popup(presets.map { "${it.name}  ·  ${it.kit.label}  ·  ${it.bpm} BPM" }, anchor.x, anchor.y - presets.size * 30f) { i ->
+        val presets = DrumPresets.forMachine(layer + 1)
+        host.popup(presets.map { "${it.name}  ·  ${it.kit.title}  ·  ${it.bpm} BPM" }, anchor.x, anchor.y - presets.size * 30f) { i ->
             val p = presets[i]
             modify {
                 DrumPresets.load(bank, pattern, p)
@@ -166,17 +202,17 @@ class DrumScreen(host: Host, private val number: Int = 1) : Screen(host) {
     private fun export() {
         val params = DrumParam.entries.associateWith { engine.get(it) }
         val trackParams = Array(Kit.TRACKS) { tr -> TrackParam.entries.associateWith { engine.get(tr, it) } }
-        val kits = Array(Kit.TRACKS) { engine.kit(it) }
+        val sounds = Array(Kit.TRACKS) { engine.kit(it) to engine.sample(it) }
         val muted = BooleanArray(Kit.TRACKS) { engine.isMuted(it) }
         val rows = bank.snapshot(pattern)
         val studio = host.studio
-        host.saveWav("vtlo-drums${if (number > 1) "-$number" else ""}-pattern-${patternLabel(pattern)}.wav") { out ->
+        host.saveWav("vtlo-drums-${"ab"[layer]}-pattern-${patternLabel(pattern)}.wav") { out ->
             val rate = 48000
             val e = DrumEngine(rate, studio.drumSamplesFor(rate))
             params.forEach { (p, v) -> e.set(p, v) }
             for (tr in 0 until Kit.TRACKS) {
                 trackParams[tr].forEach { (p, v) -> e.set(tr, p, v) }
-                e.setKit(tr, kits[tr]); e.setMuted(tr, muted[tr])
+                e.setSound(tr, sounds[tr].first, sounds[tr].second); e.setMuted(tr, muted[tr])
             }
             e.bank.restore(0, rows)
             val step = 60.0 / DrumParam.normToBpm(e.get(DrumParam.TEMPO)) / 4.0
@@ -186,6 +222,7 @@ class DrumScreen(host: Host, private val number: Int = 1) : Screen(host) {
 
     override fun refresh() {
         DrumParam.entries.forEach { p -> master[p]?.set(engine.get(p)) }
+        layerPads.forEachIndexed { i, b -> b.active = i == layer }
         bankPad.text = if (pattern < 8) "BANK A" else "BANK B"
         patternPads.forEachIndexed { i, b -> b.active = pattern % 8 == i }
         lengthKnob.set((bank.length(pattern) - 1f) / (StepPatternBank.STEPS - 1))
@@ -197,12 +234,11 @@ class DrumScreen(host: Host, private val number: Int = 1) : Screen(host) {
     private fun refreshTracks() {
         for (tr in 0 until Kit.TRACKS) {
             val kit = engine.kit(tr)
-            names[tr].apply { name = kit.trackNames[tr]; tag = kit.label; selected = tr == selectedTrack }
+            names[tr].apply { name = engine.sampleName(tr); tag = kit.label; selected = tr == selectedTrack }
             mutes[tr].apply { active = engine.isMuted(tr); text = if (active) "MUTE" else "M" }
         }
         TrackParam.entries.forEach { p -> trackKnobs[p]?.set(engine.get(selectedTrack, p)) }
-        kitKnob.set(kits.indexOf(engine.kit(selectedTrack)).coerceAtLeast(0) / (kits.size - 1f))
-        kitPads.forEachIndexed { i, b -> b.active = (0 until Kit.TRACKS).all { engine.kit(it) == kits[i] } }
+        layerPads.forEachIndexed { i, b -> b.active = i == layer }
         refreshSteps()
     }
 

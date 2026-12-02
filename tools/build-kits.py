@@ -1,40 +1,41 @@
 #!/usr/bin/env python3
-"""Builds the drum-kit samples shipped with the app (android/drums/src/main/assets/kits/<KIT>/*.wav).
+"""Builds the drum-kit library shipped with the app: android/drums/src/main/assets/kits/<KIT>/<Sample name>.wav,
+and the kit table in android/engine/.../drums/dsp/Kits.kt (between the "generated kits" markers).
 
-    tools/build-kits.py [--uploads DIR]
+    tools/build-kits.py --tdm DIR [--old DIR]
 
-1. Master-levels the factory 606 / 808 / 909 kits (in place, idempotent). Every sample used to be peak-normalised
-   to 0 dBFS, so a kick, a snare and a hat together went well past full scale before any knob was touched.
-   Each sample now gets a loudness target that depends on its role (kick, snare, tom, clap, rim, hats,
-   cymbal, bass hit): a peak ceiling and an RMS ceiling, whichever is lower, so a whole pattern at the default
-   settings peaks around -6 dBFS and every kit sits at a similar level.
-2. Builds the six extra kits that DRUMS 2 runs (FRC, HTK, DNB, FCK, BAS, MIX) from the user's sample packs
-   (kicks, a snare, bass hits and hat / shaker / percussion loops that are sliced into one-shots), converted to
-   mono 16-bit 44.1 kHz, trimmed, faded and levelled by the same rules.
+* --tdm  a checkout of https://github.com/geikha/tidal-drum-machines (community-shared one-shots of classic drum
+         machines: Roland TR-606 / 707 / 808 / 909 / 505, LinnDrum, Oberheim DMX).
+* --old  the previous kits folder (the sample-pack kits Frenchcore, Hardtek, DnB, the kick and bass banks were built
+         from the user's own packs and are regrouped from there; without it the packs already in place are re-levelled).
 
-Needs ffmpeg and numpy. Without --uploads only step 1 runs.
+Every sample is converted to mono 16-bit 44.1 kHz, loses its leading silence and its tail below -60 dB, gets a short
+fade, and is levelled by its role (kick, snare, tom, clap, rim, hats, cymbal, percussion, shaker, bass hit): a peak
+ceiling and an RMS ceiling, whichever is lower, so every kit and every sound sits at a similar loudness and a whole
+pattern at the default settings peaks around -6 dBFS. Samples are named for what they are (Kick, Snare, Closed Hat ...).
+Needs ffmpeg and numpy.
 """
-import argparse, glob, os, subprocess, sys, wave
+import argparse, os, re, shutil, subprocess, wave
 import numpy as np
 
 FS = 44100
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "android", "drums", "src", "main", "assets", "kits")
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "android")
+KITS = os.path.join(ROOT, "drums", "src", "main", "assets", "kits")
+KITS_KT = os.path.join(ROOT, "engine", "src", "main", "kotlin", "com", "vtlo", "drums", "dsp", "Kits.kt")
 
-# role -> (peak ceiling dBFS, RMS ceiling dBFS measured over the first 250 ms)
+# role -> (peak ceiling dBFS, RMS ceiling dBFS over the first 250 ms, longest tail in seconds)
 ROLES = {
-    "BD": (-3.0, -12.5),
-    "SD": (-6.0, -16.0),
-    "TM": (-7.0, -16.5),
-    "CP": (-7.5, -18.0),
-    "RS": (-10.0, -17.0),
-    "CH": (-13.0, -21.0),
-    "OH": (-12.0, -22.0),
-    "CY": (-13.5, -24.0),
-    "BASS": (-6.0, -17.0),
-}
-FACTORY = {  # file stem -> role
-    "Bass": "BD", "Snare": "SD", "Tom": "TM", "Tom_Lo": "TM", "Tom_Hi": "TM", "Claps": "CP", "Rim": "RS",
-    "HH_Closed": "CH", "HH_Open": "OH", "Cymbal": "CY", "Ride": "CY",
+    "BD": (-3.0, -12.5, 0.9),
+    "SD": (-6.0, -16.0, 0.45),
+    "TM": (-7.0, -16.5, 0.7),
+    "CP": (-7.5, -18.0, 0.5),
+    "RS": (-10.0, -17.0, 0.25),
+    "CH": (-13.0, -21.0, 0.2),
+    "OH": (-12.0, -22.0, 0.7),
+    "CY": (-13.5, -24.0, 1.6),
+    "PC": (-10.0, -18.5, 0.5),
+    "SK": (-13.0, -21.5, 0.25),
+    "BASS": (-6.0, -17.0, 1.5),
 }
 
 
@@ -42,14 +43,35 @@ def db(x):
     return 20 * np.log10(max(x, 1e-9))
 
 
+def load(path):
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-f", "f32le", "-ac", "1", "-ar", str(FS), "-"],
+                         capture_output=True, check=True).stdout
+    return np.frombuffer(raw, dtype="<f4").astype(np.float64)
+
+
+def trim(a, role, longest=None):
+    """Drops the DC offset, the silence before the attack and the tail below -60 dB; caps the length; fades the end."""
+    a = a - a.mean()
+    pk = np.abs(a).max()
+    idx = np.where(np.abs(a) > pk * 0.03)[0]
+    a = a[max(0, (idx[0] if len(idx) else 0) - 2):]
+    pk = np.abs(a).max()
+    idx = np.where(np.abs(a) > pk * 0.001)[0]
+    if len(idx):
+        a = a[: idx[-1] + 1]
+    a = a[: int((longest or ROLES[role][2]) * FS)].copy()
+    n_in = min(len(a), int(0.0004 * FS))
+    a[:n_in] *= np.linspace(0, 1, n_in)
+    n_out = min(len(a), max(int(0.01 * FS), int(len(a) * 0.12)))
+    a[len(a) - n_out:] *= np.linspace(1, 0, n_out) ** 1.5
+    return a
+
+
 def level(a, role):
-    """Scales [a] so that it respects the role's peak and RMS ceilings."""
-    peak_t, rms_t = ROLES[role]
+    peak_t, rms_t, _ = ROLES[role]
     peak = np.abs(a).max()
-    head = a[: int(0.25 * FS)]
-    rms = np.sqrt(np.mean(head ** 2))
-    gain_db = min(peak_t - db(peak), rms_t - db(rms))
-    return a * 10 ** (gain_db / 20)
+    rms = np.sqrt(np.mean(a[: int(0.25 * FS)] ** 2))
+    return a * 10 ** (min(peak_t - db(peak), rms_t - db(rms)) / 20)
 
 
 def write(path, a):
@@ -60,125 +82,155 @@ def write(path, a):
         w.writeframes(pcm.tobytes())
 
 
-def read_factory(path):
-    with wave.open(path) as w:
-        assert w.getsampwidth() == 2 and w.getframerate() == FS, path
-        a = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(np.float64) / 32768
-        if w.getnchannels() == 2:
-            a = a.reshape(-1, 2).mean(1)
-    return a
+# ─── The kit table ───────────────────────────────────────
+# (name, role, source) where the source is a path inside the drum-machines checkout, or "old:KIT/File.wav" for a
+# sample of the previous library. The kit's first eight samples are its default sounds for the eight tracks
+# (kick, snare, tom, clap, rim, closed hat, open hat, cymbal) unless "defaults" says otherwise.
+def tdm(machine, kind, f):
+    return "tdm:%s/%s-%s/%s" % (machine, machine.lower(), kind, f)
 
 
-def master_factory():
-    for kit in ("606", "808", "909"):
-        for f in sorted(glob.glob(os.path.join(ROOT, kit, "*.wav"))):
-            stem = os.path.splitext(os.path.basename(f))[0]
-            a = read_factory(f)
-            b = level(a, FACTORY[stem])
-            write(f, b)
-            print("%s/%-10s %-2s  peak %6.1f -> %6.1f dBFS" % (kit, stem, FACTORY[stem], db(np.abs(a).max()), db(np.abs(b).max())))
+def R(kind, f): return tdm("RolandTR808", kind, f)
+def N(kind, f): return tdm("RolandTR909", kind, f)
+def S7(kind, f): return tdm("RolandTR707", kind, f)
+def S5(kind, f): return tdm("RolandTR505", kind, f)
+def L(kind, f): return tdm("LinnDrum", kind, f)
+def D(kind, f): return tdm("OberheimDMX", kind, f)
+def S6(kind, f): return tdm("RolandTR606", kind, f)
+
+KIT_TABLE = [
+    # id, label (short, for knobs), title, samples, defaults (indices for BD SD TOM CP RS CH OH CY; None = 0..7)
+    ("TR606", "606", "Roland TR-606", [
+        ("Kick", "BD", S6("bd", "Bassdrum.wav")), ("Snare", "SD", S6("sd", "Snaredrum.wav")),
+        ("Low Tom", "TM", S6("lt", "Tom L.wav")), ("High Tom", "TM", S6("ht", "Tom H.wav")),
+        ("Rimshot", "RS", "old:606/Rim.wav"), ("Closed Hat", "CH", S6("hh", "Hat Closed.wav")),
+        ("Open Hat", "OH", S6("oh", "Hat Open.wav")), ("Cymbal", "CY", S6("cr", "Cymbal.wav")),
+    ], None),
+    ("TR808", "808", "Roland TR-808", [
+        ("Kick", "BD", R("bd", "BD2525.WAV")), ("Snare", "SD", R("sd", "SD2525.WAV")),
+        ("Mid Tom", "TM", R("mt", "MT25.WAV")), ("Clap", "CP", R("cp", "cp0.wav")),
+        ("Rimshot", "RS", R("rim", "RS.WAV")), ("Closed Hat", "CH", R("hh", "CH.WAV")),
+        ("Open Hat", "OH", R("oh", "OH25.WAV")), ("Cymbal", "CY", R("cr", "CY2525.WAV")),
+        ("Kick Short", "BD", R("bd", "BD0000.WAV")), ("Kick Long", "BD", R("bd", "BD2575.WAV")),
+        ("Snare Long", "SD", R("sd", "SD5050.WAV")), ("Low Tom", "TM", R("lt", "LT25.WAV")),
+        ("High Tom", "TM", R("ht", "HT25.WAV")), ("Cowbell", "PC", R("cb", "Cowbell.wav")),
+        ("Clave", "PC", R("perc", "CL.WAV")), ("Maracas", "SK", R("sh", "MA.WAV")),
+    ], None),
+    ("TR909", "909", "Roland TR-909", [
+        ("Kick", "BD", N("bd", "Bassdrum-01.wav")), ("Snare", "SD", N("sd", "naredrum.wav")),
+        ("Mid Tom", "TM", N("mt", "Tom M.wav")), ("Clap", "CP", N("cp", "Clap.wav")),
+        ("Rimshot", "RS", N("rim", "Rimhot.wav")), ("Closed Hat", "CH", N("hh", "hh01.wav")),
+        ("Open Hat", "OH", N("oh", "Hat Open.wav")), ("Ride", "CY", N("rd", "Ride.wav")),
+        ("Kick Short", "BD", N("bd", "Bassdrum-03.wav")), ("Kick Long", "BD", N("bd", "Bassdrum-04.wav")),
+        ("Snare 2", "SD", N("sd", "sd05.wav")), ("Low Tom", "TM", N("lt", "Tom L.wav")),
+        ("High Tom", "TM", N("ht", "Tom H.wav")), ("Open Hat Short", "OH", N("oh", "oh01.wav")),
+        ("Crash", "CY", N("cr", "Crash.wav")),
+    ], None),
+    ("TR707", "707", "Roland TR-707", [
+        ("Kick", "BD", S7("bd", "Bassdrum-01.wav")), ("Snare", "SD", S7("sd", "Snaredrum-01.wav")),
+        ("Mid Tom", "TM", S7("mt", "Tom M.wav")), ("Clap", "CP", S7("cp", "Clap.wav")),
+        ("Rimshot", "RS", S7("rim", "Rimshot.wav")), ("Closed Hat", "CH", S7("hh", "Hat Closed.wav")),
+        ("Open Hat", "OH", S7("oh", "Hat Open.wav")), ("Crash", "CY", S7("cr", "Crash.wav")),
+        ("Kick 2", "BD", S7("bd", "Bassdrum-02.wav")), ("Snare 2", "SD", S7("sd", "Snaredrum-02.wav")),
+        ("Low Tom", "TM", S7("lt", "Tom L.wav")), ("High Tom", "TM", S7("ht", "Tom H.wav")),
+        ("Cowbell", "PC", S7("cb", "Cowbell.wav")), ("Tambourine", "SK", S7("tb", "Tambourine.wav")),
+    ], None),
+    ("TR505", "505", "Roland TR-505", [
+        ("Kick", "BD", S5("bd", "Bassdrum.wav")), ("Snare", "SD", S5("sd", "Snaredrum.wav")),
+        ("Mid Tom", "TM", S5("mt", "Tom M.wav")), ("Clap", "CP", S5("cp", "Clap.wav")),
+        ("Rimshot", "RS", S5("rim", "Rimshot.wav")), ("Closed Hat", "CH", S5("hh", "Hat Closed.wav")),
+        ("Open Hat", "OH", S5("oh", "Hat Open.wav")), ("Crash", "CY", S5("cr", "Crash.wav")),
+        ("Low Tom", "TM", S5("lt", "Tom L.wav")), ("High Tom", "TM", S5("ht", "Tom H.wav")),
+        ("Ride", "CY", S5("rd", "Ride.wav")), ("Cowbell High", "PC", S5("cb", "Cowbell H.wav")),
+        ("Cowbell Low", "PC", S5("cb", "Cowbell L.wav")), ("Conga High", "PC", S5("perc", "Conga H.wav")),
+        ("Conga Low", "PC", S5("perc", "Conga L.wav")), ("Timbale", "PC", S5("perc", "Timbale.wav")),
+    ], None),
+    ("LINN", "LINN", "LinnDrum", [
+        ("Kick", "BD", L("bd", "Bassdrum.wav")), ("Snare", "SD", L("sd", "0Snarderum-01.wav")),
+        ("Mid Tom", "TM", L("mt", "Tom M-01.wav")), ("Clap", "CP", L("cp", "Clap.wav")),
+        ("Sidestick", "RS", L("rim", "Sidestick-01.wav")), ("Closed Hat", "CH", L("hh", "Hat Closed-01.wav")),
+        ("Open Hat", "OH", L("oh", "Hat Open.wav")), ("Ride", "CY", L("rd", "Ride.wav")),
+        ("Snare 2", "SD", L("sd", "0Snarderum-02.wav")), ("Low Tom", "TM", L("lt", "Tom L-01.wav")),
+        ("High Tom", "TM", L("ht", "Tom H-01.wav")), ("Crash", "CY", L("cr", "Crash.wav")),
+        ("Cowbell", "PC", L("cb", "Cowbell.wav")), ("Conga High", "PC", L("perc", "Conga H-01.wav")),
+        ("Conga Low", "PC", L("perc", "Conga L-01.wav")), ("Cabasa", "SK", L("sh", "Cabasa.wav")),
+        ("Tambourine", "SK", L("tb", "Tambourine.wav")),
+    ], None),
+    ("DMX", "DMX", "Oberheim DMX", [
+        ("Kick", "BD", D("bd", "Bassdrum-01.wav")), ("Snare", "SD", D("sd", "Snaredrum-01.wav")),
+        ("Mid Tom", "TM", D("mt", "Tom M.wav")), ("Clap", "CP", D("cp", "Clap.wav")),
+        ("Rimshot", "RS", D("rim", "Rim Shot.wav")), ("Closed Hat", "CH", D("hh", "Hat Closed.wav")),
+        ("Open Hat", "OH", D("oh", "Hat Open.wav")), ("Ride", "CY", D("rd", "Ride.wav")),
+        ("Kick 2", "BD", D("bd", "Bassdrum-02.wav")), ("Snare 2", "SD", D("sd", "Snaredrum-02.wav")),
+        ("Low Tom", "TM", D("lt", "Tom L.wav")), ("High Tom", "TM", D("ht", "Tom H.wav")),
+        ("Crash", "CY", D("cr", "Crash.wav")), ("Cabasa", "SK", D("sh", "Cabasa.wav")),
+        ("Tambourine", "SK", D("tb", "Tamborine.wav")), ("Timbale", "PC", D("-perc", "Timbale M.wav")),
+    ], None),
+    # The sample-pack kits, regrouped from the user's packs: three genre kits, a bank of kicks and a bank of bass hits.
+    ("FRC", "FRNC", "Frenchcore", [
+        ("Kick F1", "BD", "old:FRC/F1.wav"), ("Snare", "SD", "old:FRC/SD.wav"), ("Kick E1", "BD", "old:FRC/E1.wav"),
+        ("Perc 1", "PC", "old:FRC/PC1.wav"), ("Perc 2", "PC", "old:FRC/PC2.wav"), ("Closed Hat", "CH", "old:FRC/CH.wav"),
+        ("Open Hat", "OH", "old:FRC/OH.wav"), ("Shaker", "SK", "old:FRC/SHK.wav"),
+    ], None),
+    ("HTK", "HTK", "Hardtek", [
+        ("Kick 36", "BD", "old:HTK/K36.wav"), ("Snare", "SD", "old:HTK/SD.wav"), ("Kick 48", "BD", "old:HTK/K48.wav"),
+        ("Perc 1", "PC", "old:HTK/PC1.wav"), ("Perc 2", "PC", "old:HTK/PC2.wav"), ("Closed Hat", "CH", "old:HTK/CH.wav"),
+        ("Open Hat", "OH", "old:HTK/OH.wav"), ("Sub Kick", "BD", "old:HTK/SUB.wav"),
+    ], None),
+    ("DNB", "DNB", "Drum and Bass", [
+        ("Kick Damn", "BD", "old:DNB/DMN.wav"), ("Snare", "SD", "old:DNB/SD.wav"), ("Kick Break", "BD", "old:DNB/BRK.wav"),
+        ("Kick Crime", "BD", "old:DNB/CRM.wav"), ("Kick Rack", "BD", "old:DNB/RCK.wav"), ("Closed Hat", "CH", "old:DNB/CH.wav"),
+        ("Open Hat", "OH", "old:DNB/OH.wav"), ("Shaker", "SK", "old:DNB/SHK.wav"),
+    ], None),
+    ("KICK", "KICK", "Kick Bank", [
+        ("Kick F1 A", "BD", "old:FCK/F1A.wav"), ("Kick F1 B", "BD", "old:FCK/F1B.wav"),
+        ("Kick G1 A", "BD", "old:FCK/G1A.wav"), ("Kick G1 B", "BD", "old:FCK/G1B.wav"),
+        ("Kick E1", "BD", "old:FCK/E1.wav"), ("Kick E2", "BD", "old:FCK/E2.wav"),
+        ("Kick D2", "BD", "old:FCK/D2.wav"), ("Kick Hard", "BD", "old:FCK/L10.wav"),
+        ("Kick Soft", "BD", "old:MIX/L11.wav"), ("Kick 49", "BD", "old:MIX/K49.wav"),
+        ("Kick 50", "BD", "old:MIX/K50.wav"), ("Kick Acoustic", "BD", "old:MIX/KAC.wav"),
+        ("Kick Rack", "BD", "old:MIX/RACK.wav"),
+    ], None),
+    ("BASS", "BASS", "Bass Hits", [
+        ("Bass Reese", "BASS", "old:BAS/REES.wav"), ("Bass Dark", "BASS", "old:BAS/DARK.wav"),
+        ("Bass Cerbera", "BASS", "old:BAS/CERB.wav"), ("Bass Crystal", "BASS", "old:BAS/CRYS.wav"),
+        ("Bass Dro", "BASS", "old:BAS/DRO.wav"), ("Bass Vanished", "BASS", "old:BAS/VANI.wav"),
+        ("Bass Saw", "BASS", "old:BAS/SAW.wav"), ("Bass Spinz", "BASS", "old:BAS/SPNZ.wav"),
+        ("Bass Bubble", "BASS", "old:MIX/BUBL.wav"), ("Bass Live", "BASS", "old:MIX/LIVE.wav"),
+        ("Bass Acoustic", "BASS", "old:MIX/ACOU.wav"),
+    ], None),
+]
+
+LONG = {("TR808", "Kick Long"): 1.8, ("TR808", "Cymbal"): 1.8, ("TR909", "Crash"): 1.5, ("TR909", "Ride"): 1.5, ("TR909", "Open Hat"): 0.8}
 
 
-# ─── The extra kits ───────────────────────────────────────
-
-def load(path):
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-f", "f32le", "-ac", "1", "-ar", str(FS), "-"],
-                         capture_output=True, check=True).stdout
-    return np.frombuffer(raw, dtype="<f4").astype(np.float64)
-
-
-def find(uploads, name, nth=0):
-    """The nth distinct file called [name] (uploads are prefixed with a hash; the same name can hold two takes)."""
-    seen, out = set(), []
-    for f in sorted(glob.glob(os.path.join(uploads, "*-" + name + ".wav"))):
-        a = load(f)
-        key = round(float(np.abs(a).sum()), 3)
-        if key not in seen:
-            seen.add(key); out.append(a)
-    return out[nth]
+def build(tdm_dir, old_dir):
+    shutil.rmtree(KITS, ignore_errors=True)
+    for kit, label, title, samples, defaults in KIT_TABLE:
+        for name, role, src in samples:
+            kind, path = src.split(":", 1)
+            base = tdm_dir if kind == "tdm" else old_dir
+            a = load(os.path.join(base, "machines" if kind == "tdm" else "", path))
+            a = level(trim(a, role, LONG.get((kit, name))), role)
+            write(os.path.join(KITS, kit, name + ".wav"), a)
+            print("%-5s %-14s %-4s %5.2fs  peak %6.1f dBFS" % (kit, name, role, len(a) / FS, db(np.abs(a).max())))
 
 
-def start_at_attack(a):
-    """Drops the silence before the first sound."""
-    idx = np.where(np.abs(a) > np.abs(a).max() * 0.02)[0]
-    s = max(0, (idx[0] if len(idx) else 0) - 24)
-    return a[s:]
-
-
-def cut(a, seconds, fade=0.02, start=0.0):
-    """[seconds] of [a] from [start], with a short fade in and a fade out of [fade] seconds."""
-    s = int(start * FS)
-    b = a[s: s + int(seconds * FS)].copy()
-    n_in = min(len(b), int(0.002 * FS))
-    b[:n_in] *= np.linspace(0, 1, n_in)
-    n_out = min(len(b), int(fade * FS))
-    b[len(b) - n_out:] *= np.linspace(1, 0, n_out) ** 1.5
-    return b
-
-
-def pitch(a, semitones):
-    """Resamples so the sample sounds [semitones] higher (and shorter)."""
-    ratio = 2 ** (semitones / 12)
-    x = np.arange(0, len(a) - 1, ratio)
-    return np.interp(x, np.arange(len(a)), a)
-
-
-def kicks(a, seconds):
-    return cut(start_at_attack(a), seconds, fade=min(0.08, seconds / 3))
-
-
-def build_extra(uploads):
-    L = lambda n, i=0: find(uploads, n, i)
-    hat, shaker = L("Hi_Hat_Loop_150bpm"), L("Shaker_Loop_140bpm")
-    para, blank = L("PARASITE_Perc_Loop_160bpm"), L("BLANK_Perc_Loop_160bpm")
-    snare = start_at_attack(L("Snare_-_U_Lied"))
-    # One-shots sliced from the loops (positions found by onset detection).
-    ch1, ch2 = cut(hat, 0.08, 0.03, 0.801), cut(hat, 0.08, 0.03, 1.596)
-    oh1, oh2 = cut(hat, 0.40, 0.12, 0.401), cut(hat, 0.40, 0.12, 4.0)
-    shk1, shk2 = cut(shaker, 0.16, 0.06, 0.319), cut(shaker, 0.22, 0.08, 0.639)
-    pb1, pb2 = cut(blank, 0.20, 0.06, 0.284), cut(blank, 0.16, 0.05, 0.842)
-    pp1, pp2, pp3 = cut(para, 0.12, 0.04, 0.755), cut(para, 0.12, 0.04, 0.940), cut(para, 0.25, 0.09, 2.438)
-
-    def kick(n, sec, i=0):
-        return kicks(L(n, i), sec)
-
-    def bass(n, sec=1.5):
-        return cut(start_at_attack(L(n)), sec, fade=0.25)
-
-    # kit -> (label per track, role per track, sample per track); tracks: BD SD TM CP RS CH OH CY
-    kits = {
-        "FRC": (["F1", "SD", "E1", "PC1", "PC2", "CH", "OH", "SHK"], ["BD", "SD", "TM", "CP", "RS", "CH", "OH", "CY"],
-                [kick("Laur_Frenchcore_Kick_F1", 1.0), snare, kick("Laur_Frenchcore_Kick_E1", 0.8), pp3, pb2, ch1, oh1, shk2]),
-        "HTK": (["K36", "SD", "K48", "PC1", "PC2", "CH", "OH", "SUB"], ["BD", "SD", "TM", "CP", "RS", "CH", "OH", "CY"],
-                [kick("Laur_Kick_036_F", 0.4), pitch(snare, 2), kick("Laur_Kick_048_F", 0.4), pb1, pp1, ch2, oh2, kick("Laur_Kick_034_F", 1.2)]),
-        "DNB": (["DMN", "SD", "BRK", "CRM", "RCK", "CH", "OH", "SHK"], ["BD", "SD", "TM", "CP", "RS", "CH", "OH", "CY"],
-                [kick("Kick_-_Damn", 0.9), pitch(snare, -1), kick("Kick_-_Breakbeat", 0.3), kick("Kick_-_Crimewave", 0.2),
-                 kick("Kick_-_Rack", 0.15), ch1, oh1, shk1]),
-        "FCK": (["F1A", "F1B", "G1A", "G1B", "E1", "E2", "D2", "L10"], ["BD"] * 8,
-                [kick("Laur_Frenchcore_Kick_F1", 1.0, 0), kick("Laur_Frenchcore_Kick_F1", 1.0, 1),
-                 kick("Laur_Frenchcore_Kick_G1", 1.0, 0), kick("Laur_Frenchcore_Kick_G1", 1.0, 1),
-                 kick("Laur_Frenchcore_Kick_E1", 1.0), kick("Laur_Frenchcore_Kick_E2", 1.0),
-                 kick("Laur_Frenchcore_Kick_D2", 1.0), kick("Lauc_Kick_010_F", 0.4)]),
-        "BAS": (["REES", "DARK", "CERB", "CRYS", "DRO", "VANI", "SAW", "SPNZ"], ["BASS"] * 8,
-                [bass("Bass_-_Deep_Reese"), bass("Bass_-_Dark_State"), bass("Bass_-_Cerbera"), bass("Bass_-_Crystal"),
-                 bass("Bass_-_Dro"), bass("Bass_-_Vanished"), bass("Bass_-_Saw_1"), bass("Bass_-_Spinz")]),
-        "MIX": (["BUBL", "LIVE", "ACOU", "L11", "K49", "K50", "KAC", "RACK"], ["BASS", "BASS", "BASS", "BD", "BD", "BD", "BD", "BD"],
-                [bass("Bass_-_Bubblegum"), bass("Bass_-_Live"), bass("Bass_-_Acoustic"), kick("Lauc_Kick_011_A", 0.4),
-                 kick("Laur_Kick_049_A", 0.3), kick("Laur_Kick_050_E", 0.4), kick("Kick_-_Acoustic", 0.5), kick("Kick_-_Rack", 0.15)]),
-    }
-    for kit, (names, roles, data) in kits.items():
-        for name, role, a in zip(names, roles, data):
-            b = level(a, role)
-            write(os.path.join(ROOT, kit, name + ".wav"), b)
-            print("%s/%-5s %-4s %5.2fs  peak %6.1f dBFS" % (kit, name, role, len(b) / FS, db(np.abs(b).max())))
+def kotlin():
+    lines = []
+    for i, (kit, label, title, samples, defaults) in enumerate(KIT_TABLE):
+        names = ", ".join('"%s"' % n for n, _, _ in samples)
+        d = ", ".join(str(x) for x in (defaults or list(range(8))))
+        lines.append('    %s("%s", "%s", listOf(%s), listOf(%s))%s' % (kit, label, title, names, d, "," if i < len(KIT_TABLE) - 1 else ";"))
+    src = open(KITS_KT).read()
+    a, b = src.index("    // <generated kits>"), src.index("    // </generated kits>")
+    open(KITS_KT, "w").write(src[:a] + "    // <generated kits> (tools/build-kits.py)\n" + "\n".join(lines) + "\n" + src[b:])
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--uploads", help="folder holding the sample packs (the files are named <hash>-<Name>.wav)")
+    ap.add_argument("--tdm", required=True, help="a checkout of geikha/tidal-drum-machines")
+    ap.add_argument("--old", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "kit-sources"), help="the previous kits folder (606/, FRC/, ...)")
     args = ap.parse_args()
-    master_factory()
-    if args.uploads:
-        build_extra(args.uploads)
-    else:
-        print("(no --uploads: extra kits left as they are)", file=sys.stderr)
+    build(args.tdm, args.old)
+    kotlin()

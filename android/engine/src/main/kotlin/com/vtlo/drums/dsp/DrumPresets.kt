@@ -134,7 +134,7 @@ object DrumPresets {
             CH to "x.x.x.x.x.x.x.x.",
             OH to "......x.......x.",
         )),
-        DrumPreset("Kick bank", 150, Kit.FCK, rows(
+        DrumPreset("Kick bank", 150, Kit.KICK, rows(
             0 to "X...X...X...X...",
             1 to "..x...x...x...x.",
             2 to "....x.......x...",
@@ -142,22 +142,16 @@ object DrumPresets {
             5 to "..x.......x.....",
             7 to ".......x.......x",
         )),
-        DrumPreset("Bass hits", 140, Kit.BAS, rows(
+        DrumPreset("Bass hits", 140, Kit.BASS, rows(
             0 to "X.......x.......",
             2 to "..x.......x.....",
             4 to "....x.......x...",
             6 to "........x...x...",
         )),
-        DrumPreset("Kicks and bass", 150, Kit.MIX, rows(
-            3 to "X...X...X...X...",
-            5 to "..x...x...x...x.",
-            0 to "x.......x.......",
-            6 to "......x.......x.",
-        )),
     )
 
     /** The presets drum machine [number] offers. */
-    fun forMachine(number: Int): List<DrumPreset> = if (number == 1) all else hard
+    fun forMachine(number: Int): List<DrumPreset> = all + hard
 
     fun load(bank: StepPatternBank, pattern: Int, preset: DrumPreset) {
         for (t in 0 until Kit.TRACKS) bank.setRow(pattern, t, preset.rows[t])

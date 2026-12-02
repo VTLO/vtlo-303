@@ -21,7 +21,7 @@ class StudioTest {
         assertTrue(s.bass.bank.step(0, 0) != 0)
         assertTrue(s.drums.bank.row(0, 0) != 0)
         for (p in 0 until 8) assertNotNull(s.sampler.sample(p))
-        assertEquals("808 BD", s.sampler.padNames[0])
+        assertEquals("808 Kick", s.sampler.padNames[0])
         // Rendering the whole studio works without an audio device.
         s.engine.play()
         val buf = FloatArray(512)
@@ -83,8 +83,8 @@ class StudioTest {
         // The wobble synth starts from its own settings, with an empty pattern.
         assertEquals(0.55f, a.wobble.get(Param.CUTOFF), 0f)
         assertTrue((0 until 16).all { a.wobble.bank.step(0, it) and (1 shl 8) == 0 })
-        // DRUMS 2 runs the sample-pack kits.
-        assertTrue((0 until 8).all { a.drums2.kit(it) in Kit.EXTRA })
+        // Layer B of the DRUMS page starts on the Frenchcore kit.
+        assertTrue((0 until 8).all { a.drums2.kit(it) == Kit.FRC })
 
         a.bass2.set(Param.CUTOFF, 0.31f)
         a.wobble.set(Param.WOB_RATE, 0.75f)
@@ -147,6 +147,7 @@ class StudioTest {
             override fun saveWav(name: String, render: (java.io.OutputStream) -> Unit) {}
             override fun openAudio(onFile: (File) -> Unit) {}
             override fun popup(items: List<String>, x: Float, y: Float, onPick: (Int) -> Unit) {}
+            override fun layerChanged() {}
         }
         val page = com.vtlo.desktop.ui.FxScreen(host)
         assertEquals(24, page.widgets.count { it is com.vtlo.desktop.ui.Knob })
@@ -162,12 +163,15 @@ class StudioTest {
 
     private class FakeHost(override val studio: Studio) : com.vtlo.desktop.ui.Host {
         var toggles = 0
+        var layerChanges = 0
+        var onPopup: ((List<String>, (Int) -> Unit) -> Unit)? = null
         override var playing = false
         override fun toggleTransport() { toggles++; playing = !playing }
         override fun toast(message: String) {}
         override fun saveWav(name: String, render: (java.io.OutputStream) -> Unit) {}
         override fun openAudio(onFile: (File) -> Unit) {}
-        override fun popup(items: List<String>, x: Float, y: Float, onPick: (Int) -> Unit) {}
+        override fun popup(items: List<String>, x: Float, y: Float, onPick: (Int) -> Unit) { onPopup?.invoke(items, onPick) }
+        override fun layerChanged() { layerChanges++ }
     }
 
     @Test
@@ -184,7 +188,7 @@ class StudioTest {
         assertEquals(com.vtlo.desktop.ui.PadDeck.HEIGHT, deck.height, 0f)
         assertEquals(16, deck.widgets().count { it is com.vtlo.desktop.ui.MpcPad })
         val pads = deck.widgets().filterIsInstance<com.vtlo.desktop.ui.MpcPad>().associateBy { it.index }
-        assertEquals("BD", pads[0]!!.label)
+        assertEquals("Kick", pads[0]!!.label)
         assertEquals("ACC", pads[8]!!.tag)
         // Pad 1 is at the bottom left of the grid.
         assertTrue(pads[0]!!.y > pads[12]!!.y && pads[0]!!.x == pads[12]!!.x)
@@ -234,11 +238,62 @@ class StudioTest {
     }
 
     @Test
-    fun anOldDrums2SaveWithAClassicKitMovesToTheSamplePackKits() {
+    fun savedSoundsComeBackAndOldKitNamesMoveToTheRegroupedKits() {
         val dir = tempDir()
-        File(dir, "studio.properties").writeText("drums2.patterns=" + com.vtlo.core.seq.StepPatternBank().serialize() + "\ndrums2.t0.kit=TR808\ndrums2.t1.kit=TR909\n")
+        File(dir, "studio.properties").writeText("drums2.patterns=" + com.vtlo.core.seq.StepPatternBank().serialize() +
+            "\ndrums2.t0.kit=TR808\ndrums2.t0.sample=Cowbell\ndrums2.t1.kit=FCK\ndrums2.t2.kit=BAS\ndrums2.t3.kit=MIX\n")
         val s = Studio(dir, sampleRate = 48000)
-        assertTrue((0 until 8).all { s.drums2.kit(it) in Kit.EXTRA })
-        assertEquals(Kit.FRC, s.drums2.kit(0))
+        assertEquals(Kit.TR808, s.drums2.kit(0))
+        assertEquals("Cowbell", s.drums2.sampleName(0))
+        assertEquals(Kit.KICK, s.drums2.kit(1))
+        assertEquals(Kit.BASS, s.drums2.kit(2))
+        assertEquals(Kit.KICK, s.drums2.kit(3))
+    }
+
+    @Test
+    fun theMasteringChainIsSavedAndRestored() {
+        val dir = tempDir()
+        val a = Studio(dir, sampleRate = 48000)
+        a.engine.master.set(com.vtlo.master.MasterParam.WIDTH, 0.8f)
+        a.engine.master.setOn(com.vtlo.master.MasterSection.COMP, false)
+        a.engine.master.bypass = true
+        a.save()
+        val b = Studio(dir, sampleRate = 48000)
+        assertEquals(0.8f, b.engine.master.get(com.vtlo.master.MasterParam.WIDTH), 0.0001f)
+        assertTrue(!b.engine.master.isOn(com.vtlo.master.MasterSection.COMP))
+        assertTrue(b.engine.master.bypass)
+    }
+
+    @Test
+    fun theDrumsPageSwitchesBetweenItsTwoLayersAndAnySoundCanBePicked() {
+        val studio = Studio(tempDir(), sampleRate = 48000)
+        val host = FakeHost(studio)
+        val page = com.vtlo.desktop.ui.DrumScreen(host)
+        assertEquals(4, page.partIndex)
+        val layerB = page.widgets.filterIsInstance<com.vtlo.desktop.ui.Pad>().first { it.text == "LAYER B" }
+        layerB.press(com.vtlo.desktop.ui.Press(layerB.x + 2, layerB.y + 2, false, 1, false))
+        layerB.release(layerB.x + 2, layerB.y + 2)
+        assertEquals(5, page.partIndex)
+        assertEquals(1, host.layerChanges)
+        // Picking a sound from the SOUND drop-down puts it on the selected track of the active layer.
+        var picked: List<String> = emptyList()
+        host.onPopup = { items, pick -> picked = items; pick(items.indexOf("Cowbell").coerceAtLeast(0)) }
+        val sound = page.widgets.filterIsInstance<com.vtlo.desktop.ui.Dropdown>().first { it.tooltip!!.startsWith("The sound") }
+        val kit = studio.drums2.kit(0)
+        sound.press(com.vtlo.desktop.ui.Press(sound.x + 2, sound.y + 2, false, 1, false))
+        sound.release(sound.x + 2, sound.y + 2)
+        assertEquals(kit.samples, picked)
+        assertEquals(kit, studio.drums2.kit(0))
+    }
+
+    @Test
+    fun theMasterPageHasAKnobForEveryMasteringControlAndPresetsMoveThem() {
+        val studio = Studio(tempDir(), sampleRate = 48000)
+        val page = com.vtlo.desktop.ui.MasterScreen(FakeHost(studio))
+        assertEquals(com.vtlo.master.MasterParam.entries.size, page.widgets.count { it is com.vtlo.desktop.ui.Knob })
+        val club = page.widgets.filterIsInstance<com.vtlo.desktop.ui.Pad>().first { it.text == "CLUB" }
+        club.press(com.vtlo.desktop.ui.Press(club.x + 2, club.y + 2, false, 1, false))
+        club.release(club.x + 2, club.y + 2)
+        assertTrue(studio.engine.master.value(com.vtlo.master.MasterParam.LOW) > 2f)
     }
 }

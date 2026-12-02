@@ -42,6 +42,8 @@ interface Host {
     /** Lets the user pick an audio file. */
     fun openAudio(onFile: (File) -> Unit)
     fun popup(items: List<String>, x: Float, y: Float, onPick: (Int) -> Unit)
+    /** The DRUMS page switched between its layers A and B. */
+    fun layerChanged()
 }
 
 /** One instrument page, laid out in design units below the tab strip. */
@@ -130,7 +132,7 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
             tabs.add(t); strip.add(t)
         }
         PART_NAMES.forEachIndexed { i, name ->
-            val p = PartToggle(name, { studio.engine.parts[i].level }, "Take ${PAGE_NAMES[i]} in or out of the mix (the bar is its level)") {
+            val p = PartToggle(name, { studio.engine.parts[i].level }, "Take ${PART_TITLES[i]} in or out of the mix (the bar is its level)") {
                 val part = studio.engine.parts[i]
                 part.on = !part.on
                 refreshStrip()
@@ -149,7 +151,7 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
         // Upper-right emblem, flipping continuously; not interactive, so it never takes a click.
         strip.add(Coin().place(962f, 3f, 34f, 34f))
         // The live visualiser under every page: levels, spectrum, scope, rhythm.
-        strip.add(VizBar(studio.engine, studio.sampleRate, { if (page < PART_NAMES.size) page else -1 }, { transportOn }).place(8f, VIZ_Y, 984f, VIZ_H))
+        strip.add(VizBar(studio.engine, studio.sampleRate, { partOf(page) }, { transportOn }).place(8f, VIZ_Y, 984f, VIZ_H))
     }
 
     private fun setMenu() {
@@ -182,10 +184,26 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
         }
     }
 
+    /** The studio part a page plays: the instrument pages play their own part (DRUMS, the active layer); FX and MASTER none. */
+    fun partOf(p: Int): Int = when {
+        p < 4 -> p
+        p == 4 -> (screens[4] as? DrumScreen)?.partIndex ?: 4
+        p == 5 -> 6
+        else -> -1
+    }
+
+    private fun deckOf(p: Int): PadDeck? = decks.getOrNull(partOf(p))
+
+    override fun layerChanged() {
+        deckOf(page)?.refresh()
+        refreshStrip()
+        canvas.repaint()
+    }
+
     private fun setPage(p: Int) {
         page = (p + screens.size) % screens.size
         screens[page].refresh()
-        decks.getOrNull(page)?.refresh()
+        deckOf(page)?.refresh()
         refreshStrip()
         canvas.repaint()
     }
@@ -247,7 +265,7 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
             screens.forEach { it.refresh() }
         }
         screens[page].onFrame(playing)
-        decks.getOrNull(page)?.onFrame(playing)
+        deckOf(page)?.onFrame(playing)
         canvas.repaint()
     }
 
@@ -263,7 +281,7 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
         if (e.id != KeyEvent.KEY_PRESSED && e.id != KeyEvent.KEY_RELEASED) return false
         // With a deck open, its keys (1-4, Q-R, A-F, Z-V) play the pads instead of the page's own keys.
         if (!e.isControlDown && !e.isAltDown) {
-            val deck = decks.getOrNull(page)
+            val deck = deckOf(page)
             if (deck != null && deck.expanded && deck.key(e.keyCode, pressed)) return true
         }
         guide?.let {
@@ -304,7 +322,7 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
     /** Renders the current page to an image (used for screenshots and tests). */
     fun snapshot(width: Int, height: Int, pageIndex: Int = page, guidePage: Int = -1, deckOpen: Boolean = false): BufferedImage {
         page = pageIndex
-        decks.getOrNull(page)?.apply { setExpanded(deckOpen); onFrame(false) }
+        deckOf(page)?.apply { setExpanded(deckOpen); onFrame(false) }
         guide = if (guidePage >= 0) GuideLayer(guidePage, animate = false) else null
         screens[page].refresh()
         refreshStrip()
@@ -318,7 +336,7 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
     // ─── Scripting (the video guide recorder drives the window through these) ──
 
     /** Every widget on the current page, in design units. */
-    fun scriptWidgets(): List<Widget> = strip + screens[page].widgets + (decks.getOrNull(page)?.widgets() ?: emptyList())
+    fun scriptWidgets(): List<Widget> = strip + screens[page].widgets + (deckOf(page)?.widgets() ?: emptyList())
 
     fun scriptPage(): Int = page
 
@@ -341,7 +359,7 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
             screens.forEach { it.refresh() }
         }
         screens[page].onFrame(playing)
-        decks.getOrNull(page)?.onFrame(playing)
+        deckOf(page)?.onFrame(playing)
         refreshStrip()
         val img = BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)
         val g = img.createGraphics()
@@ -424,7 +442,7 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
             repaint()
         }
 
-        private fun widgets() = strip + screens[page].widgets + (decks.getOrNull(page)?.widgets() ?: emptyList())
+        private fun widgets() = strip + screens[page].widgets + (deckOf(page)?.widgets() ?: emptyList())
 
         private fun hit(x: Float, y: Float): Widget? = widgets().lastOrNull { it.interactive && it.contains(x, y) }
 
@@ -448,7 +466,7 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
             g.color = Colors.chassis
             g.fillRect(0, 0, width, height)
-            val dh = DH + (decks.getOrNull(page)?.height ?: 0f) // the deck, when the page has one, adds to the design height
+            val dh = DH + (deckOf(page)?.height ?: 0f) // the deck, when the page has one, adds to the design height
             scale = min(width / DW, height / dh)
             ox = (width - DW * scale) / 2
             oy = (height - dh * scale) / 2
@@ -460,6 +478,7 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
             g.fill(java.awt.geom.Rectangle2D.Float(-ox / scale, 0f, width / scale, Screen.TOP))
             g.color = Color(0x2E2E2E)
             g.fill(java.awt.geom.Rectangle2D.Float(-ox / scale, Screen.TOP, width / scale, 1f))
+            Surface.panels = screens[page].widgets.filterIsInstance<PanelBox>()
             for (w in widgets()) w.paint(g)
             if (System.currentTimeMillis() < toastUntil) {
                 g.font = font(13f)
@@ -475,9 +494,12 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
 
     companion object {
         /** Page order groups the instruments: bass lines, drum machines, sampler, then the master effects. */
-        val PAGE_NAMES = listOf("BASS 1", "BASS 2", "WOBBLE", "VOXSYNTH", "DRUMS 1", "DRUMS 2", "SAMPLER", "FX")
+        val PAGE_NAMES = listOf("BASS 1", "BASS 2", "WOBBLE", "VOXSYNTH", "DRUMS", "SAMPLER", "FX", "MASTER")
 
-        /** Mix switches for the first five pages; the FX page acts on the whole mix. */
+        /** What each mix switch stands for. */
+        val PART_TITLES = listOf("BASS 1", "BASS 2", "WOBBLE", "VOXSYNTH", "DRUMS A", "DRUMS B", "SAMPLER")
+
+        /** Mix switches, one per part; FX and MASTER act on the whole mix. */
         val PART_NAMES = listOf("B1", "B2", "WB", "VX", "D1", "D2", "SMP")
         const val DW = 1000f
         /** The visualiser band under the pages. */
