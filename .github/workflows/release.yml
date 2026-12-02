@@ -31,9 +31,9 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: |
           cat > notes.md <<'NOTES'
-          Ready-to-install builds of **VTLO 3O3**, a standalone offline studio on one transport and one tempo: two TB-303 bass lines, a **WOBBLE** synth (round waves and a tempo-synced filter LFO), a **VOXSYNTH** that turns a recorded voice into a looping synth melody, a 606/808/909 drum machine, a second drum machine with sample-pack kits (frenchcore, hardtek, drum and bass, bass hits), a sampler, six tempo-syncable master effects (beat repeat, flanger, chorus, warble, vowel, ghost) and a 16-pad deck per instrument that records 8 or 16 bar loops.
+          Ready-to-install builds of **VTLO 3O3**, a standalone offline studio on one transport and one tempo: two TB-303 bass lines, a **WOBBLE** synth, a **VOXSYNTH** that turns a recorded voice into a synth melody, a **DRUMS** page with two layers and twelve kits (TR-606, 808, 909, 707, 505, LinnDrum, DMX and sample-pack kits) where any track can play any sound, **DLOOPER** with audio loops locked to the tempo (amen breaks, drum and bass, ten more free drum loops, your own files), a sampler, six tempo-syncable master effects, a **MASTER** page (EQ, compressor, saturation, stereo, limiter, LUFS meters) and a 16-pad deck per instrument.
 
-          Two built-in **live sets** with eight scenes each, played from the SET / LIVE control: UK Drum & Bass (170 BPM, F minor) and Hardtekno Tribe (155 BPM, A minor). Drum kits are levelled so a groove plus a bass line no longer hits the limiter.
+          The app always starts blank; **FILE** saves, opens or clears a project. Two built-in **live sets** with eight scenes each (UK Drum & Bass, Hardtekno Tribe), a live visualiser under every page and a Live-style interface complete it.
 
           | Platform | File |
           |---|---|
