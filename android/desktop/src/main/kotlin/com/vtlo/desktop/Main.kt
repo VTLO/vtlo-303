@@ -19,6 +19,7 @@ import kotlin.system.exitProcess
  * video guide frames and soundtrack (see GuideVideo).
  */
 fun main(args: Array<String>) {
+    args.indexOf("--render-songs").takeIf { it >= 0 }?.let { RenderSongs.run(File(args.getOrElse(it + 1) { "." })); exitProcess(0) }
     System.setProperty("awt.useSystemAAFontSettings", "on")
     val video = args.indexOf("--video").takeIf { it >= 0 }?.let { File(args.getOrElse(it + 1) { "." }) }
     val scenario = args.indexOf("--scenario").takeIf { it >= 0 }?.let { args.getOrElse(it + 1) { "guide" } } ?: "guide"

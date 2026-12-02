@@ -296,6 +296,63 @@ upper-right corner of every screen. It is purely decorative: it takes no
 taps, clicks or focus, is hidden from screen readers, and on Android it holds
 still when system animations are turned off.
 
+## VTLoopz, the DJ booth (`android/loopz-*`)
+
+A second app in the same repository: two decks with vinyl turntables, a Pioneer-style mixer in the middle, scrolling
+waveforms, BPM detection with **auto sync**, a track library, an editable effects rack and a mastering suite. One scene
+(`loopz-ui`) is drawn through a tiny graphics interface, so the Windows/Linux app (Swing) and the Android app (Canvas) are
+the same pixels and the same controls.
+
+<p align="center"><img src="assets/loopz/banner.webp" alt="VTLoopz animated banner" width="100%"></p>
+
+![The booth](assets/loopz/booth.jpg)
+
+- **Empty decks at launch.** The library holds two simple tekno tracks (Hardtekno Tribe 155 BPM, Tekno Nights 148 BPM,
+  rendered with the 3O3 engine); everything else is yours. **ADD TRACKS** (MP3, WAV, AIFF; on Android any audio file) adds
+  files to the library, and on the desktop you can also **drop files on a deck** (left half of the window: deck A, right
+  half: deck B). Your library is remembered between launches.
+- **Vinyl.** Motor spin-up and brake, platter touch and scratch, pitch fader (8, 16 or 50 %), cue and preview, 8 hot cues,
+  auto loops, beat grid.
+- **BPM and sync.** Each track is analysed when it is added (tempo and first beat). SYNC matches tempo and lines up the beats;
+  AUTO SYNC does it by itself when a deck starts next to one that is playing.
+- **Mixer.** Trim, three-band EQ with kill, colour filter, channel faders, crossfader (smooth or sharp), master level and
+  balance, meters.
+- **STUDIO page** (top bar):
+  - *FX rack*, editable: echo, reverb, flanger or roll; time division; depth; feedback (repeats, size, gate); tone of the
+    effect sound; mix; and where it is inserted: master, deck A or deck B.
+  - *Mastering suite* on the master bus: three-band EQ, compressor (threshold, ratio, attack, release, make-up, gain
+    reduction meter), saturation drive, stereo width, look-ahead limiter with ceiling, output gain, level meters and four
+    presets (FLAT, CLUB, WARM, LOUD).
+
+![Studio page](assets/loopz/studio.jpg)
+
+Keys: `Q W E` = CUE PLAY SYNC of deck A, `I O P` = deck B, `Z X` = crossfader, arrows and Enter use the library.
+The guide and an animated intro (a puzzle that assembles the VTLO coin) are shown at each launch; GUIDE and INTRO in the top
+bar bring them back.
+
+### How it works, in drawings
+
+Blueprint-style 3D renderings, no text (made by `tools/loopz-render`, three.js in headless Chromium).
+
+| | |
+|---|---|
+| ![](assets/loopz/anatomy.webp) exploded turntable | ![](assets/loopz/scratch.webp) scratching |
+| ![](assets/loopz/bpm-detect.webp) beat detection | ![](assets/loopz/bpm-sync.webp) BPM sync |
+| ![](assets/loopz/mixer.webp) the mixer | ![](assets/loopz/signal-path.webp) signal path |
+
+Build and run: `cd android && ./gradlew -PdesktopOnly :loopz-desktop:run`; packages with
+`loopz-desktop/packaging/build-portable.sh` (Windows installer) and `build-linux.sh` (tar.gz and .deb);
+Android: `./gradlew :loopz-app:assembleRelease`. Downloads are in `downloads-vtloopz/`.
+
+| Platform | File (`downloads-vtloopz/`) |
+|---|---|
+| Android 8.0+ (APK) | `VTLoopz-android.apk` |
+| Windows 10/11 x64 installer | `VTLoopz-Setup-windows-x64.exe` |
+| Linux, Debian/Ubuntu (`sudo apt install ./vtloopz_1.0.0_amd64.deb`) | `vtloopz_1.0.0_amd64.deb` |
+| Linux, any distribution (unpack and run) | `VTLoopz-linux-x64.tar.gz` |
+
+Checksums are in `SHA256SUMS`. The desktop builds include their own Java runtime; the APK is signed with a debug key.
+
 ## Downloads (`downloads/`)
 
 Ready-to-install builds, committed to the repository (checksums in `SHA256SUMS`):
