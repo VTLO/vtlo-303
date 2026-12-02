@@ -106,6 +106,11 @@ class KnobView(
         val cx = w / 2f
         val cy = labelH + avail / 2f
 
+        val light = onLightPanel()
+        labelPaint.color = if (light) Palette.lightMuted else Palette.inkMuted
+        trackPaint.color = if (light) Palette.lightTrack else android.graphics.Color.parseColor("#3A3A3A")
+        bodyPaint.color = if (light) android.graphics.Color.parseColor("#D9D9D9") else Palette.knobBody
+        rimPaint.color = if (light) android.graphics.Color.parseColor("#5E5E5E") else Palette.knobRim
         canvas.drawText(label, cx, sp(11f), labelPaint)
 
         val start = 135f
@@ -122,9 +127,9 @@ class KnobView(
             cx + (cos(a) * r * 0.85f).toFloat(), cy + (sin(a) * r * 0.85f).toFloat(), pointerPaint
         )
 
-        valuePaint.color = if (dragging) Palette.accent else Palette.ink
-        arcPaint.color = if (dragging) Palette.accent else Palette.teal
-        pointerPaint.color = if (dragging) Palette.accent else Palette.knobPointer
+        valuePaint.color = if (dragging) (if (light) android.graphics.Color.parseColor("#A85A00") else Palette.accent) else (if (light) Palette.lightInk else Palette.ink)
+        arcPaint.color = if (dragging) (if (light) Palette.liveDown else Palette.accent) else (if (light) Palette.arc else Palette.teal)
+        pointerPaint.color = if (dragging) (if (light) Palette.liveDown else Palette.accent) else (if (light) Palette.lightInk else Palette.knobPointer)
         canvas.drawText(format(value), cx, height - sp(4f), valuePaint)
     }
 

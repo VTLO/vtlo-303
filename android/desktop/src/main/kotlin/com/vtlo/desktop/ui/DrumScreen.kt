@@ -138,6 +138,8 @@ class DrumScreen(host: Host) : Screen(host) {
         utils.forEachIndexed { i, p -> add(p, 492f + i * 62f, y3 + 24, 62f, 48f) }
     }
 
+    fun selectLayer(i: Int) = setLayer(i)
+
     private fun setLayer(i: Int) {
         if (i == layer) return
         layer = i

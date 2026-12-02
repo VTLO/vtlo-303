@@ -51,7 +51,7 @@ class StudioTest {
         assertEquals(7, app.engine.parts.size)
         assertEquals(0, app.drums2.bank.row(0, 0))
         assertTrue((0 until 16).none { app.wobble.bank.step(0, it) and (1 shl 8) != 0 })
-        assertTrue(app.drums2.kit(0) in Kit.EXTRA) // DRUMS 2 runs the sample-pack kits
+        assertEquals(Kit.FRC, app.drums2.kit(0)) // layer B of the DRUMS page starts on the Frenchcore kit
         assertTrue((0 until 16).none { app.bass2.bank.step(0, it) and (1 shl 8) != 0 })
         assertEquals(Kit.TR909, app.drums.kit(0))
         assertTrue(app.drums.bank.row(0, 0) != 0) // House preset kick row
@@ -111,15 +111,17 @@ class StudioTest {
 
     @Test(timeout = 120000)
     fun pagesAreGroupedLogicallyAndEndWithTheFxSection() {
-        assertEquals(listOf("BASS 1", "BASS 2", "WOBBLE", "VOXSYNTH", "DRUMS 1", "DRUMS 2", "SAMPLER", "FX"), MainActivity.PAGES)
+        assertEquals(listOf("BASS 1", "BASS 2", "WOBBLE", "VOXSYNTH", "DRUMS", "SAMPLER", "FX", "MASTER"), MainActivity.PAGES)
         assertEquals(listOf("B1", "B2", "WB", "VX", "D1", "D2", "SMP"), MainActivity.PART_NAMES)
         val ctl = Robolectric.buildActivity(MainActivity::class.java).create()
         val app = ctl.get().application as StudioApp
         // The mix switches follow the same order as the pages.
         assertEquals(listOf<Any>(app.bass, app.bass2, app.wobble, app.vox, app.drums, app.drums2, app.sampler), app.engine.parts.map { it.engine })
         // The FX page holds six effects with four knobs each.
-        val fxPage = pager(ctl.get()).getChildAt(7)
+        val fxPage = pager(ctl.get()).getChildAt(6)
         assertEquals(24, knobs(fxPage).size)
+        // The MASTER page has a knob for every mastering control.
+        assertEquals(com.vtlo.master.MasterParam.entries.size, knobs(pager(ctl.get()).getChildAt(7)).size)
         ctl.destroy()
     }
 
@@ -172,8 +174,11 @@ class StudioTest {
         val a = ctl.get()
         val app = a.application as StudioApp
         val pager = pager(a)
-        for (page in 0..6) assertEquals("page $page", 16, padViews(pager.getChildAt(page)).size)
+        for (page in listOf(0, 1, 2, 3, 5)) assertEquals("page $page", 16, padViews(pager.getChildAt(page)).size)
+        assertEquals(32, padViews(pager.getChildAt(4)).size) // the DRUMS page holds one deck per layer
+        assertEquals(0, padViews(pager.getChildAt(6)).size)
         assertEquals(0, padViews(pager.getChildAt(7)).size)
+        val drumsA = (pager.getChildAt(4) as android.view.ViewGroup).getChildAt(0)
 
         // Hidden at first; the handle shows it, remembers that per page, and fills in labels that fit the instrument.
         val bassHandle = handleOf(pager.getChildAt(0))
@@ -193,19 +198,19 @@ class StudioTest {
         handleOf(pager.getChildAt(3)).performClick()
         assertEquals("C3", padViews(pager.getChildAt(3)).associateBy { it.index }[0]!!.label)
 
-        handleOf(pager.getChildAt(4)).performClick()
-        val drumPads = padViews(pager.getChildAt(4)).associateBy { it.index }
+        handleOf(drumsA).performClick()
+        val drumPads = padViews(drumsA).associateBy { it.index }
         assertEquals("Kick", drumPads[0]!!.label)
         assertEquals("", drumPads[0]!!.tag)
         assertEquals("Kick", drumPads[8]!!.label)
         assertEquals("ACC", drumPads[8]!!.tag) // pads 9 to 16 are the accented hits
 
-        handleOf(pager.getChildAt(6)).performClick()
-        val samplerPads = padViews(pager.getChildAt(6)).associateBy { it.index }
+        handleOf(pager.getChildAt(5)).performClick()
+        val samplerPads = padViews(pager.getChildAt(5)).associateBy { it.index }
         assertEquals("808 Kick", samplerPads[0]!!.label)
 
         // Pad 1 is at the bottom left: the grid is laid out top row first.
-        val order = padViews(pager.getChildAt(4)).map { it.index }
+        val order = padViews(drumsA).map { it.index }
         assertEquals(listOf(12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3), order)
 
         handleOf(pager.getChildAt(0)).performClick() // hide again
@@ -219,9 +224,10 @@ class StudioTest {
         val a = ctl.get()
         val app = a.application as StudioApp
         val pager = pager(a)
-        handleOf(pager.getChildAt(4)).performClick()
+        val drumsA = (pager.getChildAt(4) as android.view.ViewGroup).getChildAt(0)
+        handleOf(drumsA).performClick()
         val loop = app.engine.parts[4].loop
-        val pad = padViews(pager.getChildAt(4)).first { it.index == 6 }
+        val pad = padViews(drumsA).first { it.index == 6 }
 
         // Not recording: a tap only sounds, it does not record or start anything.
         touch(pad, android.view.MotionEvent.ACTION_DOWN); touch(pad, android.view.MotionEvent.ACTION_UP)

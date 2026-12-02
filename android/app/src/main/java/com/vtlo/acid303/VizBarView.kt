@@ -29,9 +29,9 @@ class VizBarView(context: Context, private val engine: StudioEngine, private val
     private val buf = FloatArray(2048)
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
-    private val label = textPaint(Palette.inkMuted, 8f * d)
-    private val small = textPaint(Palette.inkMuted, 7f * d, false)
-    private val big = textPaint(Palette.ink, 18f * d)
+    private val label = textPaint(Palette.inkMuted, 8f * d).apply { textAlign = Paint.Align.LEFT }
+    private val small = textPaint(Palette.inkMuted, 7f * d, false).apply { textAlign = Paint.Align.LEFT }
+    private val big = textPaint(Palette.ink, 18f * d).apply { textAlign = Paint.Align.LEFT }
     private var holdL = 0f
     private var holdR = 0f
     private var holdUntil = 0L

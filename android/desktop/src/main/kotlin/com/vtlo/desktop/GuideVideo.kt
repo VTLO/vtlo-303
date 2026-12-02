@@ -1,5 +1,6 @@
 package com.vtlo.desktop
 
+import com.vtlo.drums.dsp.Kit
 import com.vtlo.live.LiveSets
 import com.vtlo.desktop.ui.Coin
 import com.vtlo.desktop.ui.GridStep
@@ -154,7 +155,11 @@ class GuideVideo(private val window: StudioWindow, private val studio: Studio, p
         }
     }
 
-    private fun tab(name: String) = pad(name)
+    /** The DRUMS page holds two layers (A and B): the old names DRUMS 1 and DRUMS 2 pick the tab and the layer. */
+    private fun tab(name: String): Widget? {
+        if (name == "DRUMS 1" || name == "DRUMS 2") { window.scriptDrumLayer(if (name.endsWith("1")) 0 else 1); return pad("DRUMS") }
+        return pad(name)
+    }
 
     private fun runPad(): Widget? = pad("RUN") ?: pad("STOP")
 
@@ -278,7 +283,7 @@ class GuideVideo(private val window: StudioWindow, private val studio: Studio, p
         sceneAt(b2(2), 1)
         caption(b2(2) + 0.2, "Scene 2 · TRIBE: percussion, toms and a short acid line")
         click(b2(2) + 0.9, 0.4) { tab("DRUMS 1") }
-        caption(b2(2) + 1.5, "DRUMS 1: 909 toms in 3 + 3 + 2 over the kick")
+        caption(b2(2) + 1.5, "DRUMS A: 909 toms in 3 + 3 + 2 over the kick")
         click(b2(3) + 0.9, 0.5) { tab("BASS 2") }
         caption(b2(3) + 1.5, "BASS 2: the TB-303 acid line, A minor. Open the filter")
         turn(b2(3) + 1.9, 0.7, -45f, "CUT OFF")
@@ -295,9 +300,9 @@ class GuideVideo(private val window: StudioWindow, private val studio: Studio, p
         turn(b2(9) + 0.8, 1.2, 55f, "DEPTH")
         turn(b2(10) + 0.6, 1.2, -55f, "DEPTH")
         click(b2(11) + 0.4) { tab("DRUMS 2") }
-        caption(b2(11) + 1.0, "Swap the whole kit live: frenchcore FRC, then back to HTK")
-        click(b2(12) + 0.2) { pad("FRC") }
-        click(b2(13) + 0.6) { pad("HTK") }
+        caption(b2(11) + 1.0, "Swap the whole kit live: frenchcore, then back to hardtek")
+        at(b2(12) + 0.2) { for (t in 0 until Kit.TRACKS) studio.drums2.setKit(t, Kit.FRC); window.scriptRefresh() }
+        at(b2(13) + 0.6) { for (t in 0 until Kit.TRACKS) studio.drums2.setKit(t, Kit.HTK); window.scriptRefresh() }
         sceneAt(b2(16), 3, 0.5)
         caption(b2(16) + 0.2, "Build again, then the second drop")
         sceneAt(b2(18), 2, 0.4)
@@ -312,7 +317,10 @@ class GuideVideo(private val window: StudioWindow, private val studio: Studio, p
     }
 
     /** Shows page [name] again so the screen picks up patterns written straight into the engine. */
-    private fun showPage(name: String) = window.scriptSetPage(com.vtlo.desktop.ui.StudioWindow.PAGE_NAMES.indexOf(name))
+    private fun showPage(name: String) {
+        if (name == "DRUMS 1" || name == "DRUMS 2") window.scriptDrumLayer(if (name.endsWith("1")) 0 else 1)
+        window.scriptSetPage(com.vtlo.desktop.ui.StudioWindow.PAGE_NAMES.indexOf(if (name.startsWith("DRUMS")) "DRUMS" else name))
+    }
 
     /** A knob turn: the pointer grabs it and moves by [dy] design units (up is negative); 200 units is the whole range. */
     private fun turn(t: Double, seconds: Double, dy: Float, label: String) = drag(t, seconds, 0f, dy) { knobLabelled(label) }
@@ -325,8 +333,8 @@ class GuideVideo(private val window: StudioWindow, private val studio: Studio, p
 
     private fun guideScript() {
         // ── 1. DRUMS 1: tap the beat, kick and snare only ──
-        at(0.2) { window.scriptSetPage(com.vtlo.desktop.ui.StudioWindow.PAGE_NAMES.indexOf("DRUMS 1")) } // the app opens on BASS 1; the take starts on DRUMS 1 under the title card
-        caption(3.6, "DRUMS 1: a 909 kit. Start the transport, then tap the beat: a kick on every quarter note")
+        at(0.2) { showPage("DRUMS 1") } // the app opens on BASS 1; the take starts on DRUMS 1 under the title card
+        caption(3.6, "DRUMS A: a 909 kit. Start the transport, then tap the beat: a kick on every quarter note")
         click(4.4) { runPad() }
         for ((k, step) in intArrayOf(0, 4, 8, 12).withIndex()) click(6.0 + k * 0.8, lead = 0.5) { gridStep(0, step) }
         caption(9.6, "Snare on beats 2 and 4")
@@ -374,7 +382,7 @@ class GuideVideo(private val window: StudioWindow, private val studio: Studio, p
         click(69.0) { pad("SQUARE") }
 
         // ── 5. The 16 pads and the loop recorder ──
-        caption(70.4, "Back on DRUMS 1: the 16 pads play the kit by hand")
+        caption(70.4, "Back on DRUMS A: the 16 pads play the kit by hand")
         click(70.8) { tab("DRUMS 1") }
         click(72.2) { pad("▲  PADS") }
         caption(73.4, "REC captures your taps as a loop of 8 or 16 bars, locked to the tempo")
@@ -397,7 +405,7 @@ class GuideVideo(private val window: StudioWindow, private val studio: Studio, p
         click(92.6) { fxToggle(0) } // and off
 
         // ── 7. The rest of the studio ──
-        caption(93.4, "One tempo for every screen: BASS 1, DRUMS 2 and the SAMPLER join the mix")
+        caption(93.4, "One tempo for every screen: BASS 1, DRUMS B and the SAMPLER join the mix")
         click(94.0) { tab("BASS 1") }
         at(94.4) { GuideMusic.sub(studio); showPage("BASS 1") }
         click(95.6) { tab("DRUMS 2") }

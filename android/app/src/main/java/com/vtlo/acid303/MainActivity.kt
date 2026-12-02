@@ -49,7 +49,25 @@ class MainActivity : Activity(), ScreenHost {
     private lateinit var screens: List<InstrumentScreen>
     private lateinit var pager: PagerLayout
     private lateinit var viz: VizBarView
-    private val decks = arrayOfNulls<PadDeck>(PAGES.size)
+    private val decks = arrayOfNulls<PadDeck>(PART_NAMES.size)
+    private var drumLayer = 0
+    private val drumHolders = arrayOfNulls<View>(2)
+
+    /** The screen a page shows: DRUMS shows the active layer, the pages after it are one screen further along. */
+    private fun screenOf(page: Int) = when { page < 4 -> page; page == 4 -> 4 + drumLayer; else -> page + 1 }
+
+    /** The studio part a page plays, or -1 (FX and MASTER play the whole mix). */
+    private fun partOf(page: Int) = when { page < 4 -> page; page == 4 -> 4 + drumLayer; page == 5 -> 6; else -> -1 }
+
+    private fun setDrumLayer(layer: Int) {
+        if (layer == drumLayer) return
+        drumLayer = layer
+        app.prefs().edit().putInt(KEY_DRUM_LAYER, layer).apply()
+        drumHolders.forEachIndexed { i, v -> v?.visibility = if (i == layer) View.VISIBLE else View.GONE }
+        screens[4 + layer].refreshAll()
+        decks[4 + layer]?.refresh()
+        refreshStrip()
+    }
     private val tabs = ArrayList<PadButton>()
     private val partButtons = ArrayList<PadButton>()
     private lateinit var orientationButton: PadButton
@@ -71,9 +89,9 @@ class MainActivity : Activity(), ScreenHost {
                 lastPlaying = playing
                 screens.forEach { it.onTransportChanged(playing) }
             }
-            screens[pager.currentPage].onFrame(playing)
-            decks[pager.currentPage]?.onFrame(playing)
-            viz.part = if (pager.currentPage < app.engine.parts.size) pager.currentPage else -1
+            screens[screenOf(pager.currentPage)].onFrame(playing)
+            decks.getOrNull(partOf(pager.currentPage))?.onFrame(playing)
+            viz.part = partOf(pager.currentPage)
             viz.invalidate()
             Choreographer.getInstance().postFrameCallback(this)
         }
@@ -92,7 +110,11 @@ class MainActivity : Activity(), ScreenHost {
             DrumScreen(this, app.drums2, app::drumSamplesFor, number = 2),
             SamplerScreen(this, app.sampler),
             FxScreen(this, app.fx) { Param.normToBpm(app.bass.get(Param.TEMPO)) },
+            MasterScreen(this, app.engine, app.engine.bass.sampleRate),
         )
+        drumLayer = app.prefs().getInt(KEY_DRUM_LAYER, 0).coerceIn(0, 1)
+        (screens[4] as DrumScreen).onLayer = ::setDrumLayer
+        (screens[5] as DrumScreen).onLayer = ::setDrumLayer
         val page = savedInstanceState?.getInt(STATE_PAGE) ?: app.prefs().getInt(KEY_PAGE, 0)
 
         setContentView(buildUi())
@@ -163,22 +185,33 @@ class MainActivity : Activity(), ScreenHost {
         column.addView(strip(isLandscape()))
         pager = PagerLayout(this).apply {
             val landscape = isLandscape()
-            screens.forEachIndexed { i, screen ->
+            // Every instrument screen can show a 16-pad deck below it, hidden until asked for; the two drum layers share one page.
+            val wrapped = screens.mapIndexed { i, screen ->
                 val page = screen.build(landscape)
-                if (i < app.engine.parts.size) {
-                    // Every instrument page can show a 16-pad deck below it, hidden until asked for.
-                    val deck = PadDeck(this@MainActivity, app, i, landscape, app.prefs().getBoolean("deck_$i", false)) { open ->
-                        app.prefs().edit().putBoolean("deck_$i", open).apply()
+                val part = if (i <= 6) i else -1 // screens: 0-3 instruments, 4-5 drum layers, 6 sampler, 7 FX, 8 MASTER
+                if (part >= 0) {
+                    val deck = PadDeck(this@MainActivity, app, part, landscape, app.prefs().getBoolean("deck_$part", false)) { open ->
+                        app.prefs().edit().putBoolean("deck_$part", open).apply()
                     }
-                    decks[i] = deck
-                    addView(deck.wrap(page))
-                } else {
-                    addView(page)
-                }
+                    decks[part] = deck
+                    deck.wrap(page)
+                } else page
+            }
+            for (p in 0 until PAGES.size) {
+                if (p == 4) {
+                    val holder = android.widget.FrameLayout(this@MainActivity)
+                    for (l in 0..1) {
+                        val v = wrapped[4 + l]
+                        drumHolders[l] = v
+                        v.visibility = if (l == drumLayer) View.VISIBLE else View.GONE
+                        holder.addView(v, android.widget.FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+                    }
+                    addView(holder)
+                } else addView(wrapped[screenOf(p)])
             }
             onPageChanged = { p ->
-                screens[p].refreshAll()
-                decks[p]?.refresh()
+                screens[screenOf(p)].refreshAll()
+                decks.getOrNull(partOf(p))?.refresh()
                 refreshStrip()
             }
         }
@@ -289,7 +322,7 @@ class MainActivity : Activity(), ScreenHost {
             val name = PART_NAMES[i]
             b.active = part.on
             b.setLabel(if (part.on) "$name ON" else "$name OFF")
-            b.contentDescription = "${PAGES[i]} in the mix: " + if (part.on) "on" else "off"
+            b.contentDescription = "${PART_TITLES[i]} in the mix: " + if (part.on) "on" else "off"
         }
         val o = Orientation.saved(app.prefs())
         orientationButton.setLabel(o.label)
@@ -434,7 +467,11 @@ class MainActivity : Activity(), ScreenHost {
         const val REQUEST_PERMISSION = 3
         const val REQUEST_OPEN = 4
         /** Page order groups the instruments: bass lines, drum machines, sampler, then the master effects. */
-        val PAGES = listOf("BASS 1", "BASS 2", "WOBBLE", "VOXSYNTH", "DRUMS 1", "DRUMS 2", "SAMPLER", "FX")
+        val PAGES = listOf("BASS 1", "BASS 2", "WOBBLE", "VOXSYNTH", "DRUMS", "SAMPLER", "FX", "MASTER")
+
+        /** What each mix switch stands for. */
+        val PART_TITLES = listOf("BASS 1", "BASS 2", "WOBBLE", "VOXSYNTH", "DRUMS A", "DRUMS B", "SAMPLER")
+        const val KEY_DRUM_LAYER = "drum_layer"
 
         /** Mix switches for the first five pages (the FX page has none: it acts on the whole mix). */
         val PART_NAMES = listOf("B1", "B2", "WB", "VX", "D1", "D2", "SMP")

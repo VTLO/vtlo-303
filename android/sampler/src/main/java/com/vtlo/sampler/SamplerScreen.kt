@@ -205,26 +205,7 @@ class SamplerScreen(host: ScreenHost, private val engine: SamplerEngine) : Instr
         }
     }
 
-    private fun panel(title: String): LinearLayout = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dpi(8), dpi(6), dpi(8), dpi(8))
-        background = GradientDrawable().apply {
-            setColor(Palette.panel)
-            cornerRadius = dpi(10).toFloat()
-            setStroke(dpi(1), Palette.panelEdge)
-        }
-        addView(TextView(context).apply {
-            text = title
-            setTextColor(Palette.red)
-            textSize = 11f
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-            letterSpacing = 0.2f
-            setPadding(dpi(4), 0, 0, dpi(4))
-            isFocusable = false
-            if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
-        })
-        layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dpi(8) }
-    }
+    private fun panel(title: String): LinearLayout = com.vtlo.core.ui.devicePanel(context, title, 8)
 
     private fun pad(label: String, action: (View) -> Unit) =
         PadButton(context, label).apply { setOnClickListener { action(it) } }

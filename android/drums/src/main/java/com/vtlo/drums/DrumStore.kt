@@ -57,6 +57,7 @@ object DrumStore {
             for (t in 0 until Kit.TRACKS) {
                 TrackParam.entries.forEach { putFloat("t$t.${it.key}", engine.get(t, it)) }
                 putString("t$t.kit", engine.kit(t).name)
+                putString("t$t.sample", engine.sampleName(t))
                 putBoolean("t$t.mute", engine.isMuted(t))
             }
         }.apply()
@@ -71,7 +72,7 @@ object DrumStore {
         val data = p.getString(KEY_PATTERNS, null)
         if (data == null || !engine.bank.deserialize(data)) {
             if (!withPresets) {
-                for (t in 0 until Kit.TRACKS) engine.setKit(t, DrumPresets.forMachine(number)[0].kit)
+                for (t in 0 until Kit.TRACKS) engine.setKit(t, DrumPresets.hard[0].kit)
                 return
             }
             DrumPresets.all.forEachIndexed { i, preset -> DrumPresets.load(engine.bank, i, preset) }
@@ -83,7 +84,10 @@ object DrumStore {
         DrumParam.entries.forEach { engine.set(it, p.getFloat(it.key, it.default)) }
         for (t in 0 until Kit.TRACKS) {
             TrackParam.entries.forEach { engine.set(t, it, p.getFloat("t$t.${it.key}", it.default)) }
-            engine.setKit(t, Kit.fit(number, Kit.entries.firstOrNull { it.name == p.getString("t$t.kit", null) } ?: Kit.TR909))
+            // Saves from before the kit library was regrouped name FCK, BAS and MIX: the kick and bass banks now.
+            val kit = when (val n = p.getString("t$t.kit", null)) { "FCK", "MIX" -> Kit.KICK; "BAS" -> Kit.BASS; else -> Kit.named(n) } ?: Kit.TR909
+            val sample = kit.samples.indexOf(p.getString("t$t.sample", null))
+            if (sample >= 0) engine.setSound(t, kit, sample) else engine.setKit(t, kit)
             engine.setMuted(t, p.getBoolean("t$t.mute", false))
         }
         engine.selectedPattern = p.getInt(KEY_SELECTED, 0).coerceIn(0, StepPatternBank.PATTERNS - 1)

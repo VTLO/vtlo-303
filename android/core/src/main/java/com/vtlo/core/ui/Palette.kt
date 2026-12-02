@@ -8,7 +8,24 @@ import android.util.TypedValue
 import android.view.View
 
 object Palette {
-    val chassis = Color.parseColor("#161616")
+    // The light "device" look: grey cards with dark text, yellow for what is on, cyan value arcs.
+    val lightPanel = Color.parseColor("#C8C8C8")
+    val lightHeader = Color.parseColor("#B6B6B6")
+    val lightEdge = Color.parseColor("#8A8A8A")
+    val lightInk = Color.parseColor("#1E1E1E")
+    val lightMuted = Color.parseColor("#4A4A4A")
+    val lightButton = Color.parseColor("#DCDCDC")
+    val lightButtonDown = Color.parseColor("#BDBDBD")
+    val lightTrack = Color.parseColor("#A6A6A6")
+    val live = Color.parseColor("#F7B73C")
+    val liveDown = Color.parseColor("#DFA02A")
+    val arc = Color.parseColor("#3FD3E3")
+
+    /** The tag of a light device card: views inside it draw in the light style. */
+    const val LIGHT_TAG = "light-panel"
+
+
+    val chassis = Color.parseColor("#2F2F2F")
     val panel = Color.parseColor("#2A2A2A")
     val panelShade = Color.parseColor("#242424")
     val panelEdge = Color.parseColor("#3E3E3E")
@@ -58,3 +75,13 @@ fun textPaint(color: Int, size: Float, bold: Boolean = true) = Paint(Paint.ANTI_
 private val NOTE_NAMES = arrayOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 
 fun noteName(midi: Int): String = NOTE_NAMES[midi % 12] + (midi / 12 - 1)
+
+/** True when this view sits inside a light device card (see [devicePanel]). */
+fun View.onLightPanel(): Boolean {
+    var p = parent
+    while (p is View) {
+        if (p.tag == Palette.LIGHT_TAG) return true
+        p = p.parent
+    }
+    return false
+}

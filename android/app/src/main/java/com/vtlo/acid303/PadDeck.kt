@@ -251,7 +251,7 @@ class PadDeck(
             when (val e = part.engine) {
                 is DrumEngine -> {
                     val t = i % 8
-                    pad.label = e.kit(t).trackNames[t]
+                    pad.label = e.sampleName(t)
                     pad.tag = if (i >= 8) "ACC" else ""
                 }
                 is SamplerEngine -> {

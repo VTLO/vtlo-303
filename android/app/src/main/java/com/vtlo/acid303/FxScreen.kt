@@ -146,17 +146,18 @@ class FxScreen(host: ScreenHost, private val rack: FxRack, private val bpm: () -
             orientation = LinearLayout.VERTICAL
             setPadding(dpi(8), dpi(6), dpi(8), dpi(8))
             background = GradientDrawable().apply {
-                setColor(Palette.panel)
-                cornerRadius = dpi(10).toFloat()
-                setStroke(dpi(1), Palette.panelEdge)
+                setColor(Palette.lightPanel)
+                cornerRadius = dpi(8).toFloat()
+                setStroke(dpi(1), Palette.lightEdge)
             }
+            tag = Palette.LIGHT_TAG
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dpi(8) }
         }
         val title = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val names = column()
         names.addView(TextView(context).apply {
             text = fx.id.label
-            setTextColor(Palette.red)
+            setTextColor(Palette.lightInk)
             textSize = 11f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             letterSpacing = 0.2f
@@ -165,7 +166,7 @@ class FxScreen(host: ScreenHost, private val rack: FxRack, private val bpm: () -
         })
         names.addView(TextView(context).apply {
             text = fx.id.blurb
-            setTextColor(Palette.inkMuted)
+            setTextColor(Palette.lightMuted)
             textSize = 9.5f
             maxLines = 2
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO

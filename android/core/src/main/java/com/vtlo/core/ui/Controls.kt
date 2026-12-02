@@ -85,6 +85,19 @@ open class PadButton(
             label.textAlign = Paint.Align.CENTER
             return
         }
+        if (onLightPanel()) {
+            // On a light card: a light button with a dark label; yellow when on.
+            bg.color = when { active -> if (isPressed) Palette.liveDown else Palette.live; isPressed -> Palette.lightButtonDown; else -> Palette.lightButton }
+            edge.color = if (active) Color.parseColor("#B07A12") else Palette.lightEdge
+            label.color = Palette.lightInk
+            val r = dp(4f)
+            canvas.drawRoundRect(rect, r, r, bg)
+            canvas.drawRoundRect(rect, r, r, edge)
+            label.textSize = min(sp(12f), width / max(4f, text.length * 0.75f))
+            canvas.drawText(text, width / 2f, height / 2f + label.textSize * 0.35f, label)
+            return
+        }
+        edge.color = Color.parseColor("#242424")
         // Flat buttons; what is on is filled with the accent colour and carries dark text.
         bg.color = when {
             active -> if (isPressed) Color.parseColor("#E08A22") else Palette.accent

@@ -13,8 +13,7 @@
 # VTLO 303
 
 **VTLO 3O3** is a standalone, offline studio built around the TB-303: two bass lines, a **WOBBLE**
-synth for dubstep and drum and bass, a **VOXSYNTH** that plays your voice back as a synth, a 606/808/909 drum machine, a second drum machine with
-sample-pack kits, a sampler, six tempo-synced master effects and a 16-pad loop-recording deck,
+synth for dubstep and drum and bass, a **VOXSYNTH** that plays your voice back as a synth, a **DRUMS** page with two layers and a library of twelve kits (TR-606, 808, 909, 707, 505, LinnDrum, DMX and sample-pack kits), a sampler, six tempo-synced master effects, a **MASTER** page for mastering the output and a 16-pad loop-recording deck,
 all on one transport. Two built-in **live sets** (UK Drum & Bass at 170 BPM, Hardtekno Tribe at
 155 BPM) come with eight scenes each. It runs as an **Android app** and as a **Windows / Linux
 desktop app**; the **browser** version is the TB-303 bass line synth with the two videos. Download
@@ -23,7 +22,7 @@ the ready-made builds from the [latest release](../../releases/latest) or from
 
 ## Interface
 
-The apps share one look, built to read like a rack of devices in a DAW: neutral dark greys, **orange** for what is on or selected,
+The apps share one look, built after Ableton Live's devices: light grey device cards with a title bar, an orange power dot, cyan value arcs and yellow for what is on, over dark sequencer and clip areas; **orange** for what is on or selected,
 **teal** for values and the playhead, **pink** for emphasis (an accented hit, a clip) and a periwinkle for audio.
 Flat surfaces and thin edges, every panel with a title bar and a power dot, knobs with a value arc and the number underneath.
 
@@ -42,9 +41,10 @@ Flat surfaces and thin edges, every panel with a title bar and a power dot, knob
 
 <p align="center">
   <img src="assets/screens/wobble.png" width="49%" alt="WOBBLE page: knobs, sequencer, live filter display">
-  <img src="assets/screens/drums2.png" width="49%" alt="DRUMS 2 page with the sample-pack kits">
+  <img src="assets/screens/drums.png" width="49%" alt="DRUMS page: two layers, any sound of any kit on every track">
   <img src="assets/screens/fx.png" width="49%" alt="FX page: six effects as rack devices">
-  <img src="assets/screens/deck-drums.png" width="49%" alt="DRUMS 1 with the 16-pad deck open">
+  <img src="assets/screens/deck-drums.png" width="49%" alt="DRUMS with the 16-pad deck open">
+  <img src="assets/screens/master.png" width="49%" alt="MASTER page: EQ, compressor, saturation, stereo, limiter and loudness meters">
 </p>
 
 ## TB-303 processing unit
@@ -91,10 +91,9 @@ reproduced here only to document how the original works.
 <img src="assets/vtlo-coin.gif" width="96" align="right" alt="VTLO two-faced coin emblem">
 
 **VTLO 3O3** is a standalone, fully offline studio for Android: two TB-303 bass
-lines, a wobble bass synth, a voice-to-synth, a 606/808/909 drum machine, a second drum machine with
-sample-pack kits, a sampler and a master effects rack on seven
+lines, a wobble bass synth, a voice-to-synth, a drum machine with two layers and twelve kits, a sampler, a master effects rack and a mastering section on eight
 screens you swipe between (or pick with the tabs at the top: BASS 1, BASS 2, WOBBLE, VOXSYNTH,
-DRUMS 1, DRUMS 2, SAMPLER, FX). Native Kotlin, no WebView, no
+DRUMS, SAMPLER, FX, MASTER). Native Kotlin, no WebView, no
 third-party libraries; it targets **Android 17 (API 37)** and runs on
 Android 8.0 (API 26) and newer. Permissions: foreground service and
 notifications (background playback) and the microphone, which is only asked
@@ -104,7 +103,7 @@ for the first time you press REC.
 - One transport: RUN on any screen starts all seven instruments on the same
   sample, and they share tempo and swing, so they stay locked. The B1, B2, WB, VX,
   D1, D2 and SMP ON/OFF buttons take a part out of the mix without stopping it.
-- BASS 2, WOBBLE, VOXSYNTH and DRUMS 2 are independent instruments with their own patterns,
+- BASS 2, WOBBLE, VOXSYNTH and DRUMS layer B are independent instruments with their own patterns,
   sounds and saved state. They start with empty patterns, so the mix is unchanged
   until you program them.
 - **WOBBLE** (dubstep, drum and bass, reese): a monophonic synth built on round
@@ -140,13 +139,25 @@ for the first time you press REC.
   step patterns, one per bar, chained, so you can keep editing it step by step, and the piano roll shows your pitch curve
   behind the notes. The synth is the round-wave voice of WOBBLE with a lead preset (round saw, short echo, no wobble until
   you ask), so every knob there works here. Needs a microphone (Android asks for the permission the first time).
-- **DRUMS 2 kits**: the pad row picks one of six sample-pack kits instead of the
-  classic machines: FRC (fr3nchcore kick, snare, perc and hats cut from loops),
-  HTK (hardtekno), DNB (drum and bass / dubstep), FCK (a bank of tuned fr3nchcore kicks),
-  BAS (eight sustained bass hits to play pitched with TUNE or the pads) and MIX.
-  Each track can take any kit with its KIT knob; the presets (Frenchcore, Hardtek,
-  Tribe, Drum & Bass, Dubstep...) set tempo, kit and groove. The samples are rebuilt
-  by `tools/build-kits.py`.
+- **One DRUMS page, two layers, twelve kits**: LAYER A and LAYER B (the D1 and D2 switches of the mix strip) share the page, each with
+  its own patterns, sounds and pads. Every track can play **any sound of any kit**: the KIT drop-down picks the kit and
+  the SOUND drop-down one of its sounds (ALL TRACKS puts one kit on the whole machine). The library has roughly 150
+  named sounds (Kick, Snare, Clap, Rimshot, Closed Hat, Open Hat, Low / Mid / High Tom, Cowbell, Crash, Ride...):
+  the classic machines **TR-606, TR-808, TR-909, TR-707, TR-505, LinnDrum and Oberheim DMX**, then **Frenchcore**,
+  **Hardtek** and **Drum and Bass** kits, a **Kick Bank** (thirteen tuned kicks) and **Bass Hits** (eleven
+  sustained bass sounds to play pitched). The presets set tempo, kit and groove. `tools/build-kits.py` rebuilds the library.
+  The classic machine samples come from the community collection
+  [tidal-drum-machines](https://github.com/geikha/tidal-drum-machines) (one-shots of vintage hardware; the collection states no
+  licence, so check it before redistributing); the sample-pack kits come from packs supplied for this project.
+- **Mastered levels**: every sound is levelled by its role (kick, snare, tom, clap, rim, hats, cymbal, percussion,
+  shaker, bass) with a peak and an RMS ceiling, so all kits sit at the same loudness; a test checks every sound.
+- **MASTER page**: the last stage before the speakers, in a chain of five blocks you can switch on and off, with
+  live displays. **EQ** (low cut, low shelf, mid bell with a sweepable frequency, high shelf) drawn as a curve over the
+  spectrum of the mix; a **compressor** (threshold, ratio, attack, release, makeup, parallel mix) with its transfer curve, the
+  live input riding on it and the gain reduction history; **saturation** (drive and tone); **stereo** width with mono bass and a phase
+  correlation meter; a **limiter** (push into a ceiling, no latency). **OUTPUT** gain, peak meters with hold and **loudness in
+  LUFS** (momentary, integrated, and a one-minute graph with the -14 streaming and -9 club targets). Presets GLUE, CLUB, WARM,
+  LOUD and FLAT start you off; BYPASS compares with the untouched mix. The settings are saved with the rest of the state.
 - **Gain staging**: every 606/808/909 sample used to be normalised to 0 dBFS, so a
   single groove already peaked at about -0.2 dBFS and the sum with a bass line hit the
   limiter. Samples are now levelled by role (kick, snare, hats...) with an RMS ceiling,
@@ -156,7 +167,7 @@ for the first time you press REC.
 - **FX page**: six master effects in series on the whole mix, each with an ON
   switch and four knobs, saved with the rest of the state (see below).
 - **Pad deck** (optional, per page): the slim `▲ PADS` handle under BASS 1/2, WOBBLE,
-  DRUMS 1/2 and SAMPLER opens a 4 x 4 grid of rubber pads styled after a hardware
+  VOXSYNTH, DRUMS (either layer) and SAMPLER opens a 4 x 4 grid of rubber pads styled after a hardware
   clip controller (cream body, red inline wordmark, a "VTLO Mod. V2.0" nameplate).
   Play the instrument by hand (drums and sampler: pads 1-8 are the tracks, 9-16 the
   same with accent; bass: chromatic notes, OCT -/+ to move the range). Arm **REC**
@@ -190,10 +201,9 @@ for the first time you press REC.
   copy/paste, undo; pattern changes are queued to the end of the loop.
 
 **Drum machine**
-- Three bundled kits (606, 808, 909), eight tracks each: kick, snare, tom,
-  clap (606: high tom), rim, closed hat, open hat, cymbal (909: ride).
-  Switch the whole machine with the kit buttons, or mix kits per track with
-  the TRACK panel's KIT knob.
+- Twelve kits (see DRUMS above), eight tracks: kick, snare, tom, clap, rim,
+  closed hat, open hat, cymbal by default. Put one kit on the whole machine with ALL TRACKS,
+  or pick the kit and the sound of each track with the KIT and SOUND drop-downs.
 - Samples are converted once to the device's native rate with a
   Kaiser-windowed sinc (≈100 dB SNR) and cached; retuned tracks use 4-point
   Hermite interpolation.

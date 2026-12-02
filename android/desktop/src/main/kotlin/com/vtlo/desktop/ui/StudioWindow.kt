@@ -340,6 +340,12 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
 
     fun scriptPage(): Int = page
 
+    /** Shows drum layer A (0) or B (1) on the DRUMS page. */
+    fun scriptDrumLayer(layer: Int) = (screens[4] as DrumScreen).selectLayer(layer)
+
+    /** Re-reads every control of the page (after the script changed the engine). */
+    fun scriptRefresh() { screens[page].refresh() }
+
     fun scriptSetPage(p: Int) = setPage(p)
 
     /** 0 = press, 1 = drag, 2 = release, at a point in design units. */

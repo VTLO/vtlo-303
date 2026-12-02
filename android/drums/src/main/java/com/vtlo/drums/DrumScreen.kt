@@ -59,11 +59,16 @@ class DrumScreen(
 
     private val masterKnobs = HashMap<DrumParam, KnobView>()
     private val trackKnobs = HashMap<TrackParam, KnobView>()
-    /** The kits this machine offers: the classic ones on DRUMS 1, the sample-pack kits on DRUMS 2. */
-    private val kitList = Kit.forMachine(number)
-    private lateinit var kitKnob: KnobView
+    /** Every kit: both drum layers offer the same library. */
+    private val kitList = Kit.entries
+    private lateinit var kitButton: PadButton
+    private lateinit var soundButton: PadButton
+    private lateinit var allKitsButton: PadButton
+    private val layerButtons = ArrayList<PadButton>()
+
+    /** Called with 0 or 1 when the LAYER A / B buttons ask the page to show the other drum layer. */
+    var onLayer: ((Int) -> Unit)? = null
     private lateinit var lengthKnob: KnobView
-    private val kitButtons = ArrayList<PadButton>()
     private val trackButtons = ArrayList<TrackButton>()
     private val muteButtons = ArrayList<PadButton>()
     private val cells = Array(Kit.TRACKS) { ArrayList<GridStepCell>() }
@@ -151,7 +156,7 @@ class DrumScreen(
         }
         val titles = column()
         titles.addView(TextView(context).apply {
-            text = if (number > 1) context.getString(R.string.drums_title_n, number) else context.getString(R.string.drums_title)
+            text = context.getString(R.string.drums_title)
             setTextColor(Palette.panelText)
             textSize = if (landscape) 20f else 22f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -165,23 +170,25 @@ class DrumScreen(
         })
         top.addView(titles, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
 
-        // Kit buttons switch every track at once; the TRACK panel's KIT knob mixes kits.
+        // Two layers share the page (A and B play together); ALL TRACKS puts one kit on every track.
         val kits = if (landscape) top else LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dpi(6), 0, dpi(6), dpi(8))
         }
-        for (kit in kitList) {
-            val b = PadButton(context, kit.label, hasLed = true, dark = false).apply {
-                contentDescription = "All tracks ${kit.label} kit"
-                setOnClickListener {
-                    for (t in 0 until Kit.TRACKS) engine.setKit(t, kit)
-                    refreshTracks()
-                }
+        for (i in 0..1) {
+            val b = PadButton(context, "LAYER ${"AB"[i]}", hasLed = true, dark = false).apply {
+                contentDescription = "Drum layer ${"AB"[i]}"
+                setOnClickListener { onLayer?.invoke(i) }
             }
-            kitButtons.add(b)
-            val lp = if (landscape) LinearLayout.LayoutParams(dpi(if (kitList.size > 3) 44 else 72), dpi(48)) else LinearLayout.LayoutParams(0, dpi(48), 1f)
+            layerButtons.add(b)
+            val lp = if (landscape) LinearLayout.LayoutParams(dpi(70), dpi(48)) else LinearLayout.LayoutParams(0, dpi(48), 1f)
             kits.addView(b, lp.apply { marginEnd = dpi(6) })
         }
+        allKitsButton = PadButton(context, "ALL KITS", dark = false).apply {
+            contentDescription = "Put one kit on all eight tracks"
+            setOnClickListener { showKits(this, all = true) }
+        }
+        kits.addView(allKitsButton, (if (landscape) LinearLayout.LayoutParams(dpi(84), dpi(48)) else LinearLayout.LayoutParams(0, dpi(48), 1f)).apply { marginEnd = dpi(6) })
 
         bpmText = TextView(context).apply {
             setTextColor(Palette.ledOn)
@@ -208,26 +215,7 @@ class DrumScreen(
         }
     }
 
-    private fun panel(title: String): LinearLayout = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dpi(8), dpi(6), dpi(8), dpi(8))
-        background = GradientDrawable().apply {
-            setColor(Palette.panel)
-            cornerRadius = dpi(10).toFloat()
-            setStroke(dpi(1), Palette.panelEdge)
-        }
-        addView(TextView(context).apply {
-            text = title
-            setTextColor(Palette.red)
-            textSize = 11f
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-            letterSpacing = 0.2f
-            setPadding(dpi(4), 0, 0, dpi(4))
-            isFocusable = false
-            if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
-        })
-        layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dpi(8) }
-    }
+    private fun panel(title: String): LinearLayout = com.vtlo.core.ui.devicePanel(context, title, 8)
 
     private fun pct(v: Float) = "${(v * 100).roundToInt()}"
 
@@ -272,14 +260,52 @@ class DrumScreen(
                 else -> "C"
             }
         })
-        kitKnob = KnobView(context, "KIT", 1f, { v -> kitList[kitIndex(v)].label }, { v ->
-            engine.setKit(selectedTrack, kitList[kitIndex(v)])
-            refreshTracks()
-        }, detents = kitList.size)
-        grid.addView(kitKnob)
+        // The sound of the selected track: any sample of any kit.
+        val cell = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dpi(4), dpi(4), dpi(4), dpi(4))
+        }
+        kitButton = PadButton(context, "KIT", dark = false).apply {
+            contentDescription = "The kit the selected track takes its sound from"
+            setOnClickListener { showKits(this, all = false) }
+        }
+        soundButton = PadButton(context, "SOUND", dark = false).apply {
+            contentDescription = "The sound of the selected track"
+            setOnClickListener { showSounds(this) }
+        }
+        cell.addView(kitButton, LinearLayout.LayoutParams(MATCH_PARENT, dpi(44)).apply { bottomMargin = dpi(6) })
+        cell.addView(soundButton, LinearLayout.LayoutParams(MATCH_PARENT, dpi(44)))
+        grid.addView(cell)
     }
 
-    private fun kitIndex(v: Float) = (v * (kitList.size - 1)).roundToInt()
+    private fun showKits(anchor: View, all: Boolean) {
+        PopupMenu(context, anchor).apply {
+            kitList.forEachIndexed { i, k -> menu.add(0, i, i, "${k.title}  ·  ${k.samples.size} sounds") }
+            setOnMenuItemClickListener { item ->
+                val k = kitList[item.itemId]
+                if (all) for (t in 0 until Kit.TRACKS) engine.setKit(t, k) else engine.setSound(selectedTrack, k, k.defaultSample(selectedTrack).coerceAtMost(k.samples.size - 1))
+                refreshTracks()
+                if (!host.transport.playing) engine.trigger(selectedTrack, false)
+                true
+            }
+            show()
+        }
+    }
+
+    private fun showSounds(anchor: View) {
+        val kit = engine.kit(selectedTrack)
+        PopupMenu(context, anchor).apply {
+            kit.samples.forEachIndexed { i, n -> menu.add(0, i, i, n) }
+            setOnMenuItemClickListener { item ->
+                engine.setSound(selectedTrack, kit, item.itemId)
+                refreshTracks()
+                engine.trigger(selectedTrack, false)
+                true
+            }
+            show()
+        }
+    }
 
     private fun addMasterControls(grid: ViewGroup) {
         grid.addView(masterKnob(DrumParam.ACCENT, "ACCENT", ::pct))
@@ -421,7 +447,7 @@ class DrumScreen(
 
     private fun showPresets(anchor: View) {
         PopupMenu(context, anchor).apply {
-            DrumPresets.forMachine(number).forEachIndexed { i, p -> menu.add(0, i, i, "${p.name}  ·  ${p.kit.label}  ·  ${p.bpm} BPM") }
+            DrumPresets.forMachine(number).forEachIndexed { i, p -> menu.add(0, i, i, "${p.name}  ·  ${p.kit.title}  ·  ${p.bpm} BPM") }
             setOnMenuItemClickListener { item ->
                 val p = DrumPresets.forMachine(number)[item.itemId]
                 modifyPattern {
@@ -440,15 +466,15 @@ class DrumScreen(
         val live = engine
         val params = DrumParam.entries.associateWith { live.get(it) }
         val trackParams = Array(Kit.TRACKS) { t -> TrackParam.entries.associateWith { live.get(t, it) } }
-        val kits = Array(Kit.TRACKS) { live.kit(it) }
+        val sounds = Array(Kit.TRACKS) { live.kit(it) to live.sample(it) }
         val mutes = BooleanArray(Kit.TRACKS) { live.isMuted(it) }
         val rows = bank.snapshot(pattern)
-        host.requestExport("vtlo-drums${if (number > 1) "-$number" else ""}-pattern-${patternLabel(pattern)}.wav") { out ->
+        host.requestExport("vtlo-drums-${"ab"[number - 1]}-pattern-${patternLabel(pattern)}.wav") { out ->
             val e = DrumEngine(EXPORT_RATE, samplesFor(EXPORT_RATE))
             params.forEach { (p, v) -> e.set(p, v) }
             for (t in 0 until Kit.TRACKS) {
                 trackParams[t].forEach { (p, v) -> e.set(t, p, v) }
-                e.setKit(t, kits[t])
+                e.setSound(t, sounds[t].first, sounds[t].second)
                 e.setMuted(t, mutes[t])
             }
             e.bank.restore(0, rows)
@@ -491,7 +517,7 @@ class DrumScreen(
         for (t in 0 until Kit.TRACKS) {
             val kit = engine.kit(t)
             trackButtons[t].apply {
-                name = kit.trackNames[t]
+                name = engine.sampleName(t)
                 this.kit = kit.label
                 selectedTrack = t == this@DrumScreen.selectedTrack
                 refresh()
@@ -499,14 +525,15 @@ class DrumScreen(
             muteButtons[t].apply {
                 active = engine.isMuted(t)
                 setLabel(if (active) "MUTE" else "M")
-                contentDescription = "Mute ${kit.trackNames[t]}"
+                contentDescription = "Mute ${engine.sampleName(t)}"
             }
         }
         val kit = engine.kit(selectedTrack)
-        trackTitle.text = "TRACK · ${kit.trackNames[selectedTrack]} · ${kit.label}"
+        trackTitle.text = "TRACK · ${engine.sampleName(selectedTrack)} · ${kit.label}"
+        kitButton.setLabel("KIT ${kit.label}")
+        soundButton.setLabel(engine.sampleName(selectedTrack))
+        layerButtons.forEachIndexed { i, b -> b.active = i == number - 1 }
         TrackParam.entries.forEach { p -> trackKnobs[p]?.setValue(engine.get(selectedTrack, p)) }
-        kitKnob.setValue(kitList.indexOf(kit).coerceAtLeast(0) / (kitList.size - 1f))
-        kitButtons.forEachIndexed { i, b -> b.active = (0 until Kit.TRACKS).all { engine.kit(it) == kitList[i] } }
         refreshSteps()
     }
 
@@ -519,7 +546,7 @@ class DrumScreen(
         val len = bank.length(pattern)
         val showPlayhead = host.transport.playing && engine.playingPattern == pattern
         val cur = engine.currentStep
-        val name = engine.kit(t).trackNames[t]
+        val name = engine.sampleName(t)
         for (s in cells[t].indices) cells[t][s].apply {
             on = bank.isOn(pattern, t, s)
             accent = bank.isAccent(pattern, t, s)

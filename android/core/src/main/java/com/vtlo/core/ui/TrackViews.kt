@@ -163,9 +163,12 @@ class TrackButton(context: Context) : View(context) {
         val cy = height / 2f
         led.color = if (lit) Palette.teal else Color.parseColor("#555555")
         canvas.drawCircle(dp(10f), cy, dp(3.5f), led)
-        label.textSize = min(sp(12f), height * 0.45f)
-        canvas.drawText(name, dp(18f), cy + label.textSize * 0.36f, label)
         small.textSize = min(sp(8f), height * 0.3f)
+        label.textSize = min(sp(12f), height * 0.45f)
+        // Long sound names ("Closed Hat", "Open Hat Short") shrink to fit beside the kit tag.
+        val room = width - dp(26f) - small.measureText(kit)
+        while (label.textSize > sp(7f) && label.measureText(name) > room) label.textSize -= sp(0.5f)
+        canvas.drawText(name, dp(18f), cy + label.textSize * 0.36f, label)
         canvas.drawText(kit, width - dp(6f), cy + small.textSize * 0.36f, small)
     }
 

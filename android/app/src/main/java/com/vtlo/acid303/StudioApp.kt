@@ -69,6 +69,7 @@ class StudioApp : InstrumentApp() {
         engine = StudioEngine(bass, drums, sampler, bass2, drums2, wobble, vox)
         engine.parts.forEachIndexed { i, part -> part.on = prefs().getBoolean(PART_KEYS[i], true) }
         restoreFx()
+        restoreMaster()
         engine.parts.forEachIndexed { i, part -> prefs().getString("pads_${PART_KEYS[i].removeSuffix("_on")}", null)?.let(part.loop::load) }
         engine.click = prefs().getBoolean("click", false)
     }
@@ -76,13 +77,13 @@ class StudioApp : InstrumentApp() {
     /** First run: fill the pads with sounds from the bundled kits so the sampler plays at once. */
     private fun seedSampler(sampler: SamplerEngine) {
         val seeds = listOf(
-            Kit.TR808 to 0, Kit.TR909 to 1, Kit.TR808 to 3, Kit.TR909 to 4,
-            Kit.TR606 to 2, Kit.TR808 to 5, Kit.TR909 to 6, Kit.TR606 to 7,
+            Kit.TR808 to "Kick", Kit.TR909 to "Snare", Kit.TR808 to "Clap", Kit.TR909 to "Rimshot",
+            Kit.TR606 to "Low Tom", Kit.TR808 to "Closed Hat", Kit.TR909 to "Open Hat", Kit.TR606 to "Cymbal",
         )
-        seeds.forEachIndexed { pad, (kit, track) ->
-            val data = drumSamples.get(kit, track)
+        seeds.forEachIndexed { pad, (kit, name) ->
+            val data = drumSamples.get(kit, kit.samples.indexOf(name))
             sampler.setSample(pad, data)
-            sampler.padNames[pad] = "${kit.label} ${kit.trackNames[track]}"
+            sampler.padNames[pad] = "${kit.label} $name"
             SamplerStore.saveSample(this, pad, data, sampler.sampleRate)
         }
     }
@@ -102,6 +103,9 @@ class StudioApp : InstrumentApp() {
             engine.parts.forEachIndexed { i, part -> putBoolean(PART_KEYS[i], part.on) }
             engine.parts.forEachIndexed { i, part -> putString("pads_${PART_KEYS[i].removeSuffix("_on")}", part.loop.serialize()) }
             putBoolean("click", engine.click)
+            com.vtlo.master.MasterParam.entries.forEach { putFloat("master_${it.key}", engine.master.get(it)) }
+            com.vtlo.master.MasterSection.entries.forEach { putBoolean("master_${it.name.lowercase()}_on", engine.master.isOn(it)) }
+            putBoolean("master_bypass", engine.master.bypass)
             fx.effects.forEach { e ->
                 putBoolean("fx_${e.id.key}_on", e.on)
                 putBoolean("fx_${e.id.key}_sync", e.sync)
@@ -112,6 +116,14 @@ class StudioApp : InstrumentApp() {
         DrumStore.save(this, drums)
         DrumStore.save(this, drums2, number = 2)
         SamplerStore.save(this, sampler)
+    }
+
+    private fun restoreMaster() {
+        val p = prefs()
+        val m = engine.master
+        com.vtlo.master.MasterParam.entries.forEach { m.set(it, p.getFloat("master_${it.key}", it.default)) }
+        com.vtlo.master.MasterSection.entries.forEach { m.setOn(it, p.getBoolean("master_${it.name.lowercase()}_on", true)) }
+        m.bypass = p.getBoolean("master_bypass", false)
     }
 
     private fun restoreFx() {
