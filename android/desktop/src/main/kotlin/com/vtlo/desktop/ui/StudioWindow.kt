@@ -126,7 +126,7 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
     private fun buildStrip() {
         PAGE_NAMES.forEachIndexed { i, label ->
             val t = Pad(label, dark = false, hint = "Show $label (F${i + 1})") { setPage(i) }
-            t.place(8f + i * 66f, 4f, 62f, 32f)
+            t.place(6f + i * 59f, 4f, 56f, 32f)
             tabs.add(t); strip.add(t)
         }
         PART_NAMES.forEachIndexed { i, name ->
@@ -135,12 +135,12 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
                 part.on = !part.on
                 refreshStrip()
             }
-            p.place(474f + i * 49f, 4f, 46f, 32f)
+            p.place(484f + i * 41f, 4f, 39f, 32f)
             parts.add(p); strip.add(p)
         }
-        strip.add(Pad("?", dark = false, hint = "Guide (en français)") { guide = GuideLayer() }.place(770f, 4f, 30f, 32f))
+        strip.add(Pad("?", dark = false, hint = "Guide (en français)") { guide = GuideLayer() }.place(776f, 4f, 26f, 32f))
         // Live: SET loads a complete set (sounds, tempo, eight scenes); the scene pads move every instrument to the same pattern.
-        strip.add(Pad("SET", dark = false, hint = "Load a live set: UK drum and bass or hardtekno tribe (replaces patterns A1-A8)") { setMenu() }.place(804f, 4f, 36f, 32f))
+        strip.add(Pad("SET", dark = false, hint = "Load a live set: UK drum and bass or hardtekno tribe (replaces patterns A1-A8)") { setMenu() }.place(806f, 4f, 34f, 32f))
         for (i in 0 until 4) {
             val p = Pad("${i + 1}", led = true, dark = false, hint = "Scene ${i + 1}: every instrument switches to pattern A${i + 1} at the end of its bar (Alt+${i + 1})") { selectScene(i) }
             p.place(844f + i * 28f, 4f, 26f, 32f)
@@ -279,6 +279,7 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
             KeyEvent.VK_F5 -> { setPage(4); return true }
             KeyEvent.VK_F6 -> { setPage(5); return true }
             KeyEvent.VK_F7 -> { setPage(6); return true }
+            KeyEvent.VK_F8 -> { setPage(7); return true }
             in KeyEvent.VK_1..KeyEvent.VK_8 -> if (e.isAltDown) { selectScene(e.keyCode - KeyEvent.VK_1); return true }
             KeyEvent.VK_ESCAPE -> {
                 studio.engine.panic(); transportOn = false
@@ -439,6 +440,10 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
             g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE)
+            // Crisp at any size and on high-DPI screens: quality rendering, fractional text metrics, smooth image scaling.
+            g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
+            g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
             g.color = Colors.chassis
             g.fillRect(0, 0, width, height)
             val dh = DH + (decks.getOrNull(page)?.height ?: 0f) // the deck, when the page has one, adds to the design height
@@ -468,10 +473,10 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
 
     companion object {
         /** Page order groups the instruments: bass lines, drum machines, sampler, then the master effects. */
-        val PAGE_NAMES = listOf("BASS 1", "BASS 2", "WOBBLE", "DRUMS 1", "DRUMS 2", "SAMPLER", "FX")
+        val PAGE_NAMES = listOf("BASS 1", "BASS 2", "WOBBLE", "VOXSYNTH", "DRUMS 1", "DRUMS 2", "SAMPLER", "FX")
 
         /** Mix switches for the first five pages; the FX page acts on the whole mix. */
-        val PART_NAMES = listOf("B1", "B2", "WB", "D1", "D2", "SMP")
+        val PART_NAMES = listOf("B1", "B2", "WB", "VX", "D1", "D2", "SMP")
         const val DW = 1000f
         const val DH = 620f
 

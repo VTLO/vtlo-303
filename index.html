@@ -36,12 +36,12 @@
         disablepictureinpicture
         preload="auto"
         poster="assets/guide-poster.jpg"
-        width="960"
-        height="540"
+        width="1920"
+        height="1080"
         aria-label="Begineer's Guide for Quick Edit"
       >
         <source src="assets/guide.webm" type='video/webm; codecs="vp9, opus"' />
-        <source src="assets/guide.mp4" type='video/mp4; codecs="avc1.4D401F, mp4a.40.2"' />
+        <source src="assets/guide.mp4" type='video/mp4; codecs="avc1.4D4028, mp4a.40.2"' />
       </video>
       <div class="guide-tabs" role="group" aria-label="Choose the video">
         <button type="button" class="on" data-clip="guide" aria-pressed="true">BEGINEER'S GUIDE FOR QUICK EDIT</button>
@@ -529,7 +529,7 @@
             v.poster = "assets/" + (clip === "guide" ? "guide" : "live-set") + "-poster.jpg";
             v.innerHTML =
               '<source src="assets/' + clip + '.webm" type=\'video/webm; codecs="vp9, opus"\' />' +
-              '<source src="assets/' + clip + '.mp4" type=\'video/mp4; codecs="avc1.4D401F, mp4a.40.2"\' />';
+              '<source src="assets/' + clip + '.mp4" type=\'video/mp4; codecs="avc1.4D4028, mp4a.40.2"\' />';
             v.setAttribute("aria-label", clip === "guide" ? "Begineer's Guide for Quick Edit" : "Easy way User's Manual");
             v.load();
             v.play().catch(function () {});

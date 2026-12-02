@@ -22,16 +22,16 @@ fade=$(python3 -c "print(max(0, $dur - 2.6))")
 af="loudnorm=I=-16:TP=-3:LRA=11,alimiter=limit=0.6:level=disabled,afade=t=out:st=$fade:d=2.6"
 # Web page: VP9/Opus WebM first (smallest), H.264/AAC MP4 as the fallback; 960x540, tuned for flat UI graphics.
 ffmpeg -y -loglevel error -framerate $fps -i "$work/frame%05d.png" -i "$work/audio.wav" \
-  -vf "scale=960:540:flags=lanczos" -c:v libvpx-vp9 -b:v 0 -crf 38 -deadline good -cpu-used 1 -row-mt 1 -pix_fmt yuv420p \
+  -vf "scale=1920:1080:flags=lanczos" -c:v libvpx-vp9 -b:v 0 -crf 38 -deadline good -cpu-used 1 -row-mt 1 -pix_fmt yuv420p \
   -af "$af" -c:a libopus -b:a 56k -shortest "$assets/guide.webm"
 ffmpeg -y -loglevel error -framerate $fps -i "$work/frame%05d.png" -i "$work/audio.wav" \
-  -vf "scale=960:540:flags=lanczos" -c:v libx264 -preset veryslow -crf 31 -profile:v main -pix_fmt yuv420p -movflags +faststart \
+  -vf "scale=1920:1080:flags=lanczos" -c:v libx264 -preset veryslow -crf 31 -profile:v main -pix_fmt yuv420p -movflags +faststart \
   -af "$af" -c:a aac -b:a 96k -shortest "$assets/guide.mp4"
 # The track on its own (not committed; handy for listening).
 ffmpeg -y -loglevel error -i "$work/audio.wav" -af "$af" -c:a libmp3lame -b:a 192k "$work/track.mp3"
 # Poster shown until the video plays (and for visitors who prefer reduced motion).
-ffmpeg -y -loglevel error -i "$work/frame00188.png" -vf "scale=960:540:flags=lanczos" -q:v 6 "$assets/guide-poster.jpg"
+ffmpeg -y -loglevel error -i "$work/frame00188.png" -vf "scale=1920:1080:flags=lanczos" -q:v 3 "$assets/guide-poster.jpg"
 # README: a silent animated WebP, which GitHub plays automatically.
 ffmpeg -y -loglevel error -framerate $fps -i "$work/frame%05d.png" \
-  -vf "fps=8,scale=640:360:flags=lanczos" -c:v libwebp_anim -lossless 0 -q:v 42 -compression_level 6 -loop 0 "$assets/guide.webp"
+  -vf "fps=8,scale=960:540:flags=lanczos" -c:v libwebp_anim -lossless 0 -q:v 42 -compression_level 6 -loop 0 "$assets/guide.webp"
 ls -la "$assets"/guide*

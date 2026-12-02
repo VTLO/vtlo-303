@@ -13,7 +13,7 @@
 # VTLO 303
 
 **VTLO 3O3** is a standalone, offline studio built around the TB-303: two bass lines, a **WOBBLE**
-synth for dubstep and drum and bass, a 606/808/909 drum machine, a second drum machine with
+synth for dubstep and drum and bass, a **VOXSYNTH** that plays your voice back as a synth, a 606/808/909 drum machine, a second drum machine with
 sample-pack kits, a sampler, six tempo-synced master effects and a 16-pad loop-recording deck,
 all on one transport. Two built-in **live sets** (UK Drum & Bass at 170 BPM, Hardtekno Tribe at
 155 BPM) come with eight scenes each. It runs as an **Android app** and as a **Windows / Linux
@@ -31,6 +31,9 @@ Flat surfaces and thin edges, every panel with a title bar and a power dot, knob
   so you can see who is loud while you set the gain.
 - **Filter display** on WOBBLE: the 24 dB low-pass over a logarithmic frequency axis, with the closed (orange) and open (pink)
   positions and the live curve (teal) sweeping with the LFO on the beat, cutoff handles included.
+- **High resolution**: everything is drawn as vectors at the window's real pixel size (no bitmap scaling), with quality
+  rendering and fractional text metrics, so it stays sharp on 4K and high-DPI screens at any window size. The videos are
+  1920 x 1080, recorded with the interface rendered natively at that size, and the screenshots here are 2000 px wide.
 - **Live bar**: SET loads a set, the scene pads 1-4 switch every instrument together.
 
 <p align="center">
@@ -84,9 +87,9 @@ reproduced here only to document how the original works.
 <img src="assets/vtlo-coin.gif" width="96" align="right" alt="VTLO two-faced coin emblem">
 
 **VTLO 3O3** is a standalone, fully offline studio for Android: two TB-303 bass
-lines, a wobble bass synth, a 606/808/909 drum machine, a second drum machine with
+lines, a wobble bass synth, a voice-to-synth, a 606/808/909 drum machine, a second drum machine with
 sample-pack kits, a sampler and a master effects rack on seven
-screens you swipe between (or pick with the tabs at the top: BASS 1, BASS 2, WOBBLE,
+screens you swipe between (or pick with the tabs at the top: BASS 1, BASS 2, WOBBLE, VOXSYNTH,
 DRUMS 1, DRUMS 2, SAMPLER, FX). Native Kotlin, no WebView, no
 third-party libraries; it targets **Android 17 (API 37)** and runs on
 Android 8.0 (API 26) and newer. Permissions: foreground service and
@@ -94,10 +97,10 @@ notifications (background playback) and the microphone, which is only asked
 for the first time you press REC.
 
 **BUILT IN Studio**
-- One transport: RUN on any screen starts all six instruments on the same
-  sample, and they share tempo and swing, so they stay locked. The B1, B2, WB,
+- One transport: RUN on any screen starts all seven instruments on the same
+  sample, and they share tempo and swing, so they stay locked. The B1, B2, WB, VX,
   D1, D2 and SMP ON/OFF buttons take a part out of the mix without stopping it.
-- BASS 2, WOBBLE and DRUMS 2 are independent instruments with their own patterns,
+- BASS 2, WOBBLE, VOXSYNTH and DRUMS 2 are independent instruments with their own patterns,
   sounds and saved state. They start with empty patterns, so the mix is unchanged
   until you program them.
 - **WOBBLE** (dubstep, drum and bass, reese): a monophonic synth built on round
@@ -124,6 +127,15 @@ for the first time you press REC.
     scene together; each one switches at the end of its own bar, so a drop lands on the bar
     line. Everything else stays playable on top: filters, WOBBLE rate and depth, effects
     (beat repeat into the drop), kit changes, the pad deck.
+- **VOXSYNTH** (voice to synth): sing a phrase, get the same melody on a synth, looping in time with the rest.
+  Press **REC VOICE** (the transport starts if it is stopped, a click plays): after a count-in of at least a beat,
+  you sing 1, 2 or 4 bars into the microphone. The voice is tracked with the YIN pitch algorithm, cut into notes
+  (a note ends when you stop or your pitch moves by more than a semitone and stays there), quantised to the
+  sixteenth-note grid of the studio tempo with the input and output latency taken off, and moved by whole octaves into
+  the synth's range. Long notes are tied (slides), the loudest onsets are accented. The result is written into the synth's
+  step patterns, one per bar, chained, so you can keep editing it step by step, and the piano roll shows your pitch curve
+  behind the notes. The synth is the round-wave voice of WOBBLE with a lead preset (round saw, short echo, no wobble until
+  you ask), so every knob there works here. Needs a microphone (Android asks for the permission the first time).
 - **DRUMS 2 kits**: the pad row picks one of six sample-pack kits instead of the
   classic machines: FRC (fr3nchcore kick, snare, perc and hats cut from loops),
   HTK (hardtekno), DNB (drum and bass / dubstep), FCK (a bank of tuned fr3nchcore kicks),
@@ -263,7 +275,7 @@ Ready-to-install builds, committed to the repository (checksums in `SHA256SUMS`)
 |---|---|
 | Android 8.0+ (APK) | `VTLO-3O3-android.apk` |
 | Windows 10/11 x64 installer | `VTLO-3O3-Setup-windows-x64.exe` |
-| Linux, Debian/Ubuntu (`sudo apt install ./vtlo-3o3_1.3.0_amd64.deb`) | `vtlo-3o3_1.3.0_amd64.deb` |
+| Linux, Debian/Ubuntu (`sudo apt install ./vtlo-3o3_1.4.0_amd64.deb`) | `vtlo-3o3_1.4.0_amd64.deb` |
 | Linux, any distribution (unpack and run) | `VTLO-3O3-linux-x64.tar.gz` |
 | Browser version for Windows and Linux (launchers included) | `VTLO-303-web-windows-linux.zip` |
 
@@ -274,7 +286,7 @@ Rebuild them with `android/desktop/packaging/build-portable.sh` (Windows),
 
 ## Windows app (`android/desktop`)
 
-The same studio for the computer: the six instruments and the FX page on seven screens (tabs
+The same studio for the computer: the seven instruments and the FX page on eight screens (tabs
 at the top), running the very same `engine` code as the Android app, so they
 sound identical. Swing UI drawn to scale like the Android landscape layout
 (resize the window freely), Java Sound for output and the microphone, no
@@ -284,7 +296,7 @@ third-party libraries.
   below). The "Android APK and Windows app" workflow also publishes
   `vtlo-3o3-windows`, a folder with `VTLO 3O3.exe` and its own Java runtime
   (built with `jpackage`). Unzip anywhere and run; nothing to install.
-- **Keys**: Space run/stop, Tab next screen (F1–F7 jump), Alt+1..8 scene, Esc panic; bass line
+- **Keys**: Space run/stop, Tab next screen (F1–F8 jump), Alt+1..8 scene, Esc panic; bass line
   keyboard on Z S X D C V G B H N J M , ; sampler pads on Q W E R / A S D F.
   With a pad deck open, `1 2 3 4` / `Q W E R` / `A S D F` / `Z X C V` play its pads (top row
   to bottom row, several keys at once) instead of the page's own keys.

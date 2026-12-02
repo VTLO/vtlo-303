@@ -29,7 +29,7 @@ class LiveSetsTest {
     }
 
     private fun studio() = StudioEngine(
-        AcidEngine(FS), DrumEngine(FS, samples), SamplerEngine(FS), AcidEngine(FS), DrumEngine(FS, samples), AcidEngine(FS, wobble = true),
+        AcidEngine(FS), DrumEngine(FS, samples), SamplerEngine(FS), AcidEngine(FS), DrumEngine(FS, samples), AcidEngine(FS, wobble = true), AcidEngine(FS, vox = true),
     )
 
     private fun db(x: Double) = 20 * log10(maxOf(x, 1e-9))

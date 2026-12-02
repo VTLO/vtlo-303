@@ -36,6 +36,23 @@ enum class Param(val key: String, val default: Float) {
     WOB_SHAPE("wobshape", 0f); // LFO waveform, see WobbleVoice.LFO_SHAPES
 
     companion object {
+        /** The voice synth: a bright round saw lead with a short echo, no wobble until asked for. */
+        fun voxDefault(p: Param): Float = when (p) {
+            SHAPE -> 1f
+            CUTOFF -> 0.72f
+            RESONANCE -> 0.25f
+            WOB_DEPTH -> 0f
+            SUB -> 0.2f
+            GLIDE -> 0.1f
+            DECAY -> 0.3f
+            ACCENT -> 0.7f
+            DRIVE -> 0.2f
+            DELAY -> 0.25f
+            REVERB -> 0.25f
+            VOLUME -> 0.55f
+            else -> p.default
+        }
+
         /** The wobble synth starts from its own settings (a half-open filter, a deep wobble, a heavier drive). */
         fun wobbleDefault(p: Param): Float = when (p) {
             CUTOFF -> 0.55f
@@ -63,11 +80,19 @@ enum class Param(val key: String, val default: Float) {
  * public method is safe to call from the UI thread; they communicate through
  * atomics and a single-producer/single-consumer command queue.
  */
-class AcidEngine(val sampleRate: Int, val wobble: Boolean = false) : SequencerEngine {
+class AcidEngine(val sampleRate: Int, wobble: Boolean = false, val vox: Boolean = false) : SequencerEngine {
+    /** True for the engines that use the round-wave wobble voice: the wobble synth and the voice synth. */
+    val wobble: Boolean = wobble || vox
     val bank = PatternBank()
 
+    /**
+     * How many patterns play in a row (A1, A2, ... each of its own length) before the loop starts over: 1 for
+     * an ordinary pattern, the number of bars for a melody taken from a voice (see com.vtlo.vox).
+     */
+    @Volatile var chain = 1
+
     /** The value a knob starts at (and returns to on a double click). */
-    fun defaultOf(p: Param): Float = if (wobble) Param.wobbleDefault(p) else p.default
+    fun defaultOf(p: Param): Float = if (vox) Param.voxDefault(p) else if (wobble) Param.wobbleDefault(p) else p.default
 
     private val params = AtomicIntegerArray(Param.entries.size).also { a ->
         Param.entries.forEach { a.set(it.ordinal, defaultOf(it).toRawBits()) }
@@ -87,7 +112,7 @@ class AcidEngine(val sampleRate: Int, val wobble: Boolean = false) : SequencerEn
         private set
 
     private val fs = sampleRate.toDouble()
-    private val voice: SynthVoice = if (wobble) WobbleVoice(fs) else Voice303(fs)
+    private val voice: SynthVoice = if (this.wobble) WobbleVoice(fs) else Voice303(fs)
     private val wobbleVoice = voice as? WobbleVoice
 
     /** How open the wobble filter is right now (1 open, 0 closed): the LFO as last rendered. 1 on a TB-303. */
@@ -95,7 +120,7 @@ class AcidEngine(val sampleRate: Int, val wobble: Boolean = false) : SequencerEn
 
     // A second voice for notes played from the pads, so they never fight with the step sequencer
     // (which silences its voice on every rest step). Rendered only while it can be heard.
-    private val padVoice: SynthVoice = if (wobble) WobbleVoice(fs) else Voice303(fs)
+    private val padVoice: SynthVoice = if (this.wobble) WobbleVoice(fs) else Voice303(fs)
     private var padLive = false
     private var padReleaseLeft = 0
     private val drive = Overdrive(fs)
@@ -118,6 +143,7 @@ class AcidEngine(val sampleRate: Int, val wobble: Boolean = false) : SequencerEn
     private var gateOffIn = -1.0
     private var prevGate = false
     private var prevSlide = false
+    private var chainRunning = false
 
     init {
         Param.entries.forEach { smooth[it.ordinal] = defaultOf(it).toDouble() }
@@ -156,6 +182,7 @@ class AcidEngine(val sampleRate: Int, val wobble: Boolean = false) : SequencerEn
                     prevGate = false
                     prevSlide = false
                     playingPattern = selectedPattern
+                    chainRunning = false
                     wobbleVoice?.resetLfo()
                     isPlaying = true
                 }
@@ -290,7 +317,9 @@ class AcidEngine(val sampleRate: Int, val wobble: Boolean = false) : SequencerEn
         stepIndex++
         if (stepIndex >= bank.length(playingPattern)) stepIndex = 0
         if (stepIndex == 0) {
-            playingPattern = selectedPattern
+            // A chain of patterns (a melody from a voice) moves on to the next one; otherwise the selected pattern plays.
+            playingPattern = if (chain > 1 && chainRunning) (playingPattern + 1) % chain else selectedPattern
+            chainRunning = true
             wobbleVoice?.resetLfo() // the wobble starts open on the bar
         }
         val s = bank.step(playingPattern, stepIndex)

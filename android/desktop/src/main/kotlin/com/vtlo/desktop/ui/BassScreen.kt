@@ -5,6 +5,9 @@ import com.vtlo.acid303.dsp.PatternBank
 import com.vtlo.acid303.dsp.Presets
 import com.vtlo.acid303.dsp.WavExporter
 import com.vtlo.acid303.dsp.WobbleVoice
+import com.vtlo.desktop.Recorder
+import com.vtlo.vox.VoxCapture
+import com.vtlo.vox.VoxSession
 import java.awt.event.KeyEvent
 import javax.swing.Timer
 import kotlin.math.roundToInt
@@ -20,8 +23,23 @@ fun patternLabel(p: Int) = "${if (p < 8) 'A' else 'B'}${p % 8 + 1}"
  * Same controls and behaviour as the Android landscape layout.
  */
 class BassScreen(host: Host, private val number: Int = 1) : Screen(host) {
-    private val wobble = number == 3
-    private val engine = when (number) { 1 -> host.studio.bass; 2 -> host.studio.bass2; else -> host.studio.wobble }
+    private val vox = number == 4
+    private val wobble = number == 3 || vox
+    private val engine = when (number) { 1 -> host.studio.bass; 2 -> host.studio.bass2; 3 -> host.studio.wobble; else -> host.studio.vox }
+
+    // The voice synth: the microphone, and the session that records a phrase and turns it into the melody.
+    private val recorder = if (vox) Recorder(host.studio.sampleRate) else null
+    private val session: VoxSession? = if (vox) VoxSession(host.studio.engine, object : VoxCapture {
+        override val sampleRate get() = recorder!!.sampleRate
+        override fun start() = recorder!!.start()
+        override fun stop() = recorder!!.stop()
+        override val level get() = recorder!!.level
+        override val frames get() = recorder!!.frames
+        override fun recent(count: Int) = recorder!!.recent(count)
+    }) { host.toggleTransport() } else null
+    private var voxRec: Pad? = null
+    private var voxBars: Pad? = null
+    private var lastVoxState = VoxSession.State.IDLE
     private val bank: PatternBank get() = engine.bank
     private val pattern get() = engine.selectedPattern
 
@@ -48,14 +66,14 @@ class BassScreen(host: Host, private val number: Int = 1) : Screen(host) {
 
     init {
         val t = TOP
-        add(TextBox({ if (wobble) "VTLO WOBBLE" else "VTLO 3O3" }, 22f, Colors.panelText), 16f, t + 4, 300f, 28f)
-        add(TextBox({ if (wobble) "ROUND WAVES  ·  WOBBLE FILTER" else "COMPUTER CONTROLLED  ·  BASS LINE" + if (number > 1) " $number" else "" }, 10f, Colors.red), 16f, t + 32, 320f, 14f)
+        add(TextBox({ if (vox) "VTLO VOXSYNTH" else if (wobble) "VTLO WOBBLE" else "VTLO 3O3" }, 22f, Colors.panelText), 16f, t + 4, 300f, 28f)
+        add(TextBox({ if (vox) "VOICE TO SYNTH  ·  SING A PHRASE, GET THE MELODY" else if (wobble) "ROUND WAVES  ·  WOBBLE FILTER" else "COMPUTER CONTROLLED  ·  BASS LINE" + if (number > 1) " $number" else "" }, 10f, Colors.red), 16f, t + 32, 320f, 14f)
         add(BpmDisplay { Param.normToBpm(engine.get(Param.TEMPO)).roundToInt() }, 740f, t + 8, 90f, 40f)
         run = add(Pad("RUN", led = true, hint = "Start/stop all instruments (Space)") { host.toggleTransport() }, 840f, t + 6, 150f, 46f)
 
         // Voice
         val y1 = t + 60
-        add(PanelBox { "VOICE" }, 8f, y1, 480f, 150f)
+        add(PanelBox { if (vox) "SYNTH" else "VOICE" }, 8f, y1, 480f, 150f)
         if (wobble) {
             wave = add(Pad("SINE", led = true, dark = false, hint = "Oscillator: sine, triangle, rounded square, rounded saw") {
                 cycle(Param.SHAPE, WobbleVoice.SHAPES.size)
@@ -113,7 +131,18 @@ class BassScreen(host: Host, private val number: Int = 1) : Screen(host) {
         // Keyboard, step edit, pattern, utility
         // The wobble page spends 126 units of the lower panels on a live view of its filter.
         val scopeH = if (wobble) 126f else 0f
-        if (wobble) {
+        if (vox) {
+            val s = session!!
+            add(PanelBox { "VOICE  →  MELODY   ·   ${s.message}" }, 8f, t + 318, 984f, scopeH - 8f)
+            voxRec = add(Pad("REC VOICE", led = true, hint = "Record your voice in time with the click: the melody is played back by the synth") { s.toggle() }, 16f, t + 318 + 28f, 118f, 34f)
+            voxBars = add(Pad("2 BARS", dark = false, hint = "Length of the phrase: 1, 2 or 4 bars") {
+                s.bars = when (s.bars) { 1 -> 2; 2 -> 4; else -> 1 }
+                voxBars!!.text = "${s.bars} BAR" + if (s.bars > 1) "S" else ""
+            }, 16f, t + 318 + 66f, 118f, 28f)
+            add(Meter { recorder!!.level }, 16f, t + 318 + 98f, 118f, 12f)
+            add(MelodyView(s, engine) { if (host.playing && engine.currentStep >= 0) engine.playingPattern * 16 + engine.currentStep else -1 },
+                144f, t + 318 + 28f, 840f, scopeH - 8f - 36f)
+        } else if (wobble) {
             add(PanelBox { "FILTER  ·  24 dB LOW-PASS  ·  WOBBLE" }, 8f, t + 318, 984f, scopeH - 8f)
             add(FilterScope(engine), 16f, t + 318 + 28f, 968f, scopeH - 8f - 36f)
         }
@@ -150,7 +179,7 @@ class BassScreen(host: Host, private val number: Int = 1) : Screen(host) {
         lateinit var presetPad: Pad
         val utils = listOf(
             Pad("PRESET") { presetMenu(presetPad) }.also { presetPad = it },
-            Pad("RANDOM") { modify { if (wobble) Presets.randomizeWobble(bank, pattern) else Presets.randomize(bank, pattern) } },
+            Pad("RANDOM") { modify { if (vox) Presets.randomizeLead(bank, pattern) else if (wobble) Presets.randomizeWobble(bank, pattern) else Presets.randomize(bank, pattern) } },
             Pad("CLEAR") { modify { bank.clear(pattern) } },
             Pad("UNDO") { restoreUndo() },
             Pad("COPY") { clipboard = snapshot(); host.toast("Pattern ${patternLabel(pattern)} copied") },
@@ -237,7 +266,7 @@ class BassScreen(host: Host, private val number: Int = 1) : Screen(host) {
     }
 
     private fun presetMenu(anchor: Pad) {
-        val presets = if (wobble) Presets.wobble else Presets.all
+        val presets = if (vox) Presets.lead else if (wobble) Presets.wobble else Presets.all
         host.popup(presets.map { "${it.name}  ·  ${it.bpm} BPM" }, anchor.x, anchor.y + anchor.h) { i ->
             val p = presets[i]
             modify {
@@ -250,7 +279,7 @@ class BassScreen(host: Host, private val number: Int = 1) : Screen(host) {
     private fun export() {
         val params = Param.entries.associateWith { engine.get(it) }
         val steps = snapshot()
-        host.saveWav((if (wobble) "vtlo-wobble" else "vtlo-303${if (number > 1) "-$number" else ""}") + "-pattern-${patternLabel(pattern)}.wav") { out ->
+        host.saveWav((if (vox) "vtlo-voxsynth" else if (wobble) "vtlo-wobble" else "vtlo-303${if (number > 1) "-$number" else ""}") + "-pattern-${patternLabel(pattern)}.wav") { out ->
             WavExporter.export(out, loops = 4, patternLength = steps[0], wobble = wobble) { e ->
                 params.forEach { (p, v) -> e.set(p, v) }
                 e.bank.setLength(0, steps[0])
@@ -310,6 +339,15 @@ class BassScreen(host: Host, private val number: Int = 1) : Screen(host) {
     }
 
     override fun onFrame(playing: Boolean) {
+        session?.let { sn ->
+            sn.tick()
+            voxRec?.let { it.active = sn.busy; it.text = if (sn.busy) "STOP" else "REC VOICE" }
+            if (sn.state != lastVoxState) {
+                lastVoxState = sn.state
+                if (sn.state == VoxSession.State.DONE) { refresh(); host.toast("Melody ready: " + sn.message) }
+                else if (sn.state == VoxSession.State.ERROR) host.toast(sn.message)
+            }
+        }
         val step = if (playing && engine.playingPattern == pattern) engine.currentStep else -1
         if (step != lastStep) {
             lastStep = step
@@ -320,6 +358,10 @@ class BassScreen(host: Host, private val number: Int = 1) : Screen(host) {
             val blink = (frameCount / 15) % 2 == 0
             patternPads.forEachIndexed { i, b -> b.active = pattern % 8 == i && (!queued || blink) }
         }
+    }
+
+    override fun close() {
+        session?.let { if (it.busy) it.cancel() }
     }
 
     /** Computer keyboard as a piano: Z S X D C V G B H N J M , = C .. C. */

@@ -14,11 +14,11 @@ import com.vtlo.sampler.dsp.SamplerParam
 import kotlin.math.exp
 
 /**
- * Two bass lines, a wobble synth, two drum machines and a sampler as one instrument: all render in the same
+ * Two bass lines, a wobble synth, a voice synth, two drum machines and a sampler as one instrument: all render in the same
  * audio callback, start on the same sample and share tempo and swing, so they
  * stay locked. Each part can be switched out of the mix (it keeps running in time).
  *
- * [parts] are in page order: bass line 1 and 2, the wobble synth, drums 1 and 2, then the sampler. The master
+ * [parts] are in page order: bass line 1 and 2, the wobble synth, the voice synth, drums 1 and 2, then the sampler. The master
  * [fx] rack (flanger, chorus, beat repeat and more) processes the summed mix before the limiter.
  */
 class StudioEngine(
@@ -29,6 +29,8 @@ class StudioEngine(
     val drums2: DrumEngine,
     /** The wobble synth (an [AcidEngine] built with `wobble = true`). */
     val wobble: AcidEngine,
+    /** The voice synth (an [AcidEngine] built with `vox = true`): plays the melody taken from a recorded voice. */
+    val vox: AcidEngine,
 ) : SequencerEngine {
 
     /** Master effects, applied to the whole mix. */
@@ -78,6 +80,8 @@ class StudioEngine(
             { bass2.get(Param.SWING) }, { bass2.set(Param.SWING, it) }),
         Part(wobble, Kind.BASS, { wobble.get(Param.TEMPO) }, { wobble.set(Param.TEMPO, it) },
             { wobble.get(Param.SWING) }, { wobble.set(Param.SWING, it) }),
+        Part(vox, Kind.BASS, { vox.get(Param.TEMPO) }, { vox.set(Param.TEMPO, it) },
+            { vox.get(Param.SWING) }, { vox.set(Param.SWING, it) }),
         Part(drums, Kind.DRUMS, { drums.get(DrumParam.TEMPO) }, { drums.set(DrumParam.TEMPO, it) },
             { drums.get(DrumParam.SWING) }, { drums.set(DrumParam.SWING, it) }),
         Part(drums2, Kind.DRUMS, { drums2.get(DrumParam.TEMPO) }, { drums2.set(DrumParam.TEMPO, it) },
@@ -137,7 +141,7 @@ class StudioEngine(
 
     /**
      * Moves every instrument to pattern slot [scene] (0..7, A1 to A8). Each one switches at the end of its own
-     * loop, so the whole studio changes together on the next bar line.
+     * loop, so the whole studio changes together on the next bar line. The voice synth keeps playing its melody.
      */
     fun selectScene(scene: Int) {
         val s = scene.coerceIn(0, 7)
@@ -162,8 +166,9 @@ class StudioEngine(
 
     init {
         parts[2].loop.baseNote = 29 // the wobble pads start on a low F, where a wobble lives
+        parts[3].loop.baseNote = 48 // the voice synth's pads start on a middle C
         val rate = bass.sampleRate
-        require(listOf(drums.sampleRate, sampler.sampleRate, bass2.sampleRate, drums2.sampleRate, wobble.sampleRate).all { it == rate })
+        require(listOf(drums.sampleRate, sampler.sampleRate, bass2.sampleRate, drums2.sampleRate, wobble.sampleRate, vox.sampleRate).all { it == rate })
         syncTiming()
     }
 

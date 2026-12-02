@@ -40,22 +40,22 @@ object Guide {
         return listOf(
             GuidePage(
                 "Bienvenue dans VTLO 3O3",
-                "Un studio de poche\u00A0: deux lignes de basse 303, un synthé wobble, deux boîtes à rythmes, un sampler et six effets, " +
+                "Un studio de poche\u00A0: deux lignes de basse 303, un synthé wobble, un synthé qui joue votre voix, deux boîtes à rythmes, un sampler et six effets, " +
                     "tous calés sur le même tempo.",
                 GuideArt.WELCOME,
             ),
             GuidePage(
-                "Sept écrans",
-                (if (touch) "Glissez vers la gauche ou la droite, ou touchez un onglet\u00A0: basses, WOBBLE, batteries, SAMPLER, puis FX. "
-                else "Cliquez sur un onglet, ou passez de l'un à l'autre avec TAB et F1\u00A0à\u00A0F7. ") +
-                    "BASS\u00A02, WOBBLE et DRUMS\u00A02 démarrent vides, prêts à être remplis. WOBBLE est un synthé aux ondes rondes dont le filtre ondule en rythme (RATE)\u00A0; DRUMS\u00A02 joue des kits d'échantillons.",
+                "Huit écrans",
+                (if (touch) "Glissez vers la gauche ou la droite, ou touchez un onglet\u00A0: basses, WOBBLE, VOXSYNTH, batteries, SAMPLER, puis FX. "
+                else "Cliquez sur un onglet, ou passez de l'un à l'autre avec TAB et F1\u00A0à\u00A0F8. ") +
+                    "BASS\u00A02, WOBBLE et DRUMS\u00A02 démarrent vides, prêts à être remplis. WOBBLE est un synthé aux ondes rondes dont le filtre ondule en rythme (RATE)\u00A0; VOXSYNTH transforme votre voix en mélodie\u00A0; DRUMS\u00A02 joue des kits d'échantillons.",
                 GuideArt.SCREENS,
             ),
             GuidePage(
                 "Lancer la musique",
                 (if (touch) "RUN démarre et arrête tous les instruments ensemble. "
                 else "RUN (ou la barre ESPACE) démarre et arrête tous les instruments ensemble. ") +
-                    "Les boutons B1, B2, WB, D1, D2 et SMP ajoutent chaque instrument au mix ou l'en retirent. " +
+                    "Les boutons B1, B2, WB, VX, D1, D2 et SMP ajoutent chaque instrument au mix ou l'en retirent. " +
                     (if (touch) "LIVE charge un morceau complet et change de scène. " else "SET charge un morceau complet\u00A0; les pastilles 1 à 4 changent de scène. "),
                 GuideArt.RUN,
             ),
@@ -77,6 +77,12 @@ object Guide {
                 "Le sampler",
                 "Choisissez un pad, puis REC pour enregistrer au micro ou LOAD pour importer un son. " +
                     "Réglez ensuite filtre, bitcrusher et drive, et placez-le dans la grille.",
+                GuideArt.SAMPLER,
+            ),
+            GuidePage(
+                "Votre voix en synthé",
+                "Sur VOXSYNTH, REC VOICE enregistre votre voix en rythme avec le clic\u00A0: un temps de décompte, puis 1, 2 ou 4 mesures à chanter. " +
+                    "Les notes sont détectées, calées sur la grille et jouées en boucle par le synthé, avec la même mélodie\u00A0; le piano roll la montre.",
                 GuideArt.SAMPLER,
             ),
             GuidePage(
@@ -261,7 +267,7 @@ class GuideOverlay(val pages: List<GuidePage>, private val animate: Boolean = tr
                 }
             }
             GuideArt.SCREENS -> {
-                val labels = listOf("BASS 1", "BASS 2", "WOBBLE", "DRUMS 1", "DRUMS 2", "SAMPLER")
+                val labels = listOf("BASS 1", "BASS 2", "WOBBLE", "VOXSYNTH", "DRUMS 1", "DRUMS 2", "SAMPLER")
                 val phase = (t / 1.6f).toInt() % labels.size
                 val local = (t / 1.6f) % 1f
                 val tabW = min(78f, (w - 40f) / labels.size - 4f)

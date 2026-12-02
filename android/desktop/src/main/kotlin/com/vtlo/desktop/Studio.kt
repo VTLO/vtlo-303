@@ -40,6 +40,7 @@ class Studio(private val dataDir: File, val sampleRate: Int = pickOutputRate()) 
     val bass2 = AcidEngine(sampleRate)
     val drums2 = DrumEngine(sampleRate, drumSamples)
     val wobble = AcidEngine(sampleRate, wobble = true)
+    val vox = AcidEngine(sampleRate, vox = true)
     val engine: StudioEngine
     val output: AudioOutput
 
@@ -57,8 +58,9 @@ class Studio(private val dataDir: File, val sampleRate: Int = pickOutputRate()) 
         // The second bass line and drum machine start with empty patterns: the mix is as before until they are programmed.
         restoreBass(bass2, "bass2")
         restoreBass(wobble, "wobble")
+        restoreBass(vox, "vox")
         if (!restoreDrums(drums2, "drums2", 2)) for (t in 0 until Kit.TRACKS) drums2.setKit(t, DrumPresets.hard[0].kit)
-        engine = StudioEngine(bass, drums, sampler, bass2, drums2, wobble)
+        engine = StudioEngine(bass, drums, sampler, bass2, drums2, wobble, vox)
         // Part switches are keyed by name; saves from before the pages were regrouped used the old index order.
         engine.parts.forEachIndexed { i, part ->
             val name = PART_NAMES[i]
@@ -123,6 +125,7 @@ class Studio(private val dataDir: File, val sampleRate: Int = pickOutputRate()) 
         saveBass(bass, "bass")
         saveBass(bass2, "bass2")
         saveBass(wobble, "wobble")
+        saveBass(vox, "vox")
         saveDrums(drums, "drums")
         saveDrums(drums2, "drums2")
 
@@ -167,6 +170,7 @@ class Studio(private val dataDir: File, val sampleRate: Int = pickOutputRate()) 
     private fun saveBass(e: AcidEngine, k: String) {
         props["$k.patterns"] = e.bank.serialize()
         props["$k.selected"] = e.selectedPattern.toString()
+        props["$k.chain"] = e.chain.toString()
         Param.entries.forEach { props["$k.${it.key}"] = e.get(it).toString() }
     }
 
@@ -186,6 +190,7 @@ class Studio(private val dataDir: File, val sampleRate: Int = pickOutputRate()) 
         if (!e.bank.deserialize(data)) return false
         Param.entries.forEach { e.set(it, f("$k.${it.key}", e.defaultOf(it))) }
         e.selectedPattern = (props.getProperty("$k.selected")?.toIntOrNull() ?: 0).coerceIn(0, PatternBank.PATTERNS - 1)
+        e.chain = (props.getProperty("$k.chain")?.toIntOrNull() ?: 1).coerceIn(1, 8)
         return true
     }
 
@@ -222,7 +227,7 @@ class Studio(private val dataDir: File, val sampleRate: Int = pickOutputRate()) 
 
     companion object {
         /** Names of the parts, in part order (bass 1, bass 2, wobble, drums 1, drums 2, sampler). */
-        private val PART_NAMES = listOf("bass", "bass2", "wobble", "drums", "drums2", "sampler")
+        private val PART_NAMES = listOf("bass", "bass2", "wobble", "vox", "drums", "drums2", "sampler")
 
         /** The order the part switches were saved in before the pages were regrouped. */
         private val LEGACY_ORDER = listOf("bass", "drums", "sampler", "bass2", "drums2")

@@ -84,6 +84,7 @@ class MainActivity : Activity(), ScreenHost {
             BassScreen(this, app.bass),
             BassScreen(this, app.bass2, number = 2),
             BassScreen(this, app.wobble, number = 3),
+            BassScreen(this, app.vox, number = 4),
             DrumScreen(this, app.drums, app::drumSamplesFor),
             DrumScreen(this, app.drums2, app::drumSamplesFor, number = 2),
             SamplerScreen(this, app.sampler),
@@ -428,11 +429,11 @@ class MainActivity : Activity(), ScreenHost {
         const val REQUEST_PERMISSION = 3
         const val REQUEST_OPEN = 4
         /** Page order groups the instruments: bass lines, drum machines, sampler, then the master effects. */
-        val PAGES = listOf("BASS 1", "BASS 2", "WOBBLE", "DRUMS 1", "DRUMS 2", "SAMPLER", "FX")
+        val PAGES = listOf("BASS 1", "BASS 2", "WOBBLE", "VOXSYNTH", "DRUMS 1", "DRUMS 2", "SAMPLER", "FX")
 
         /** Mix switches for the first five pages (the FX page has none: it acts on the whole mix). */
-        val PART_NAMES = listOf("B1", "B2", "WB", "D1", "D2", "SMP")
-        const val ONE_ROW_MIN_WIDTH_DP = 900
+        val PART_NAMES = listOf("B1", "B2", "WB", "VX", "D1", "D2", "SMP")
+        const val ONE_ROW_MIN_WIDTH_DP = 1000
         const val KEY_ASKED_NOTIFICATIONS = "asked_notifications"
     }
 }

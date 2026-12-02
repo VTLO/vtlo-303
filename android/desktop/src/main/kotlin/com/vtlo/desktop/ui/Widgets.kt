@@ -579,10 +579,10 @@ class PartToggle(var text: String, private val level: () -> Float, override val 
 
     override fun paint(g: Graphics2D) {
         g.roundRect(x + 1.5f, y + 1.5f, w - 3, h - 3, 4f, if (down) Colors.buttonPressed else Color(0x252525), Color(0x333333))
-        g.dot(x + 10f, y + h / 2, 3.6f, if (on) Colors.accent else Color(0x555555))
-        g.textLeft(text, x + 17f, y + h / 2 + 4f, font(10f), if (on) Colors.ink else Colors.inkMuted)
+        g.dot(x + 8f, y + h / 2, 3.2f, if (on) Colors.accent else Color(0x555555))
+        g.textLeft(text, x + 14f, y + h / 2 + 3.5f, font(9f), if (on) Colors.ink else Colors.inkMuted)
         // The meter: teal, yellow near the top, pink at the clip.
-        val mx = x + w - 8f
+        val mx = x + w - 6.5f
         val mh = h - 10f
         g.roundRect(mx, y + 5f, 3.5f, mh, 1.5f, Color(0x161616))
         val l = level()

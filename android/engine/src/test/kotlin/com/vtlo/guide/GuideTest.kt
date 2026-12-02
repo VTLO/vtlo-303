@@ -28,7 +28,7 @@ class GuideTest {
     fun bothVariantsHaveSevenFrenchPages() {
         for (input in GuideInput.values()) {
             val pages = Guide.pages(input)
-            assertEquals(9, pages.size)
+            assertEquals(10, pages.size)
             assertEquals("Bienvenue dans VTLO 3O3", pages[0].title)
             assertTrue(pages.all { it.title.isNotBlank() && it.body.length > 40 })
         }
@@ -74,7 +74,7 @@ class GuideTest {
         assertTrue(overlay.finished)
 
         val full = GuideOverlay(Guide.pages(GuideInput.DESKTOP), animate = false)
-        repeat(8) { full.next() }
+        repeat(9) { full.next() }
         assertTrue(full.isLast)
         assertFalse(full.finished)
         full.next()

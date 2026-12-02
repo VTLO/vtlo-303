@@ -22,6 +22,11 @@ import com.vtlo.acid303.dsp.PatternBank
 import com.vtlo.acid303.dsp.Presets
 import com.vtlo.acid303.dsp.WavExporter
 import com.vtlo.acid303.dsp.WobbleVoice
+import com.vtlo.sampler.LevelMeter
+import com.vtlo.sampler.Recorder
+import com.vtlo.vox.VoxCapture
+import com.vtlo.vox.VoxSession
+import android.Manifest
 import com.vtlo.core.ui.FitScaleLayout
 import com.vtlo.core.ui.FlowGrid
 import com.vtlo.core.ui.InstrumentScreen
@@ -47,6 +52,28 @@ class BassScreen(
 ) : InstrumentScreen(host) {
 
     private val wobble = engine.wobble
+    private val vox = engine.vox
+
+    // The voice synth: the microphone, and the session that records a phrase and turns it into the melody.
+    private val recorder by lazy { Recorder(context, engine.sampleRate) }
+    private val session: VoxSession? by lazy {
+        if (!vox) null else VoxSession(
+            (context.applicationContext as StudioApp).engine,
+            object : VoxCapture {
+                override val sampleRate get() = engine.sampleRate
+                override fun start(): String? = if (recorder.start()) null else "Microphone unavailable or permission missing"
+                override fun stop() = recorder.stop()
+                override val level get() = recorder.level
+                override val frames get() = recorder.frames
+                override fun recent(count: Int) = recorder.recent(count)
+            },
+        ) { host.toggleTransport() }
+    }
+    private var voxRec: PadButton? = null
+    private var voxBars: PadButton? = null
+    private var voxMeter: LevelMeter? = null
+    private var voxStatus: TextView? = null
+    private var lastVoxState = VoxSession.State.IDLE
     private val bank: PatternBank get() = engine.bank
     private val pattern get() = engine.selectedPattern
 
@@ -68,6 +95,7 @@ class BassScreen(
     private lateinit var bpmText: TextView
     private lateinit var lengthKnob: KnobView
     private var scope: FilterScopeView? = null
+    private var melody: MelodyView? = null
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -121,7 +149,7 @@ class BassScreen(
         content.addView(panel("SEQUENCER").apply {
             addView(stepGrid(intArrayOf(16), cellHeight = dpi(64)))
         })
-        if (wobble) content.addView(scopePanel(dpi(78)))
+        if (vox) content.addView(voxPanel(dpi(84))) else if (wobble) content.addView(scopePanel(dpi(78)))
 
         val bottom = row()
         bottom.addView(panel("KEYBOARD").apply {
@@ -158,7 +186,7 @@ class BassScreen(
         val right = if (wide) column() else left
         left.addView(header(compact = false))
         left.addView(panel("VOICE").apply { addView(FlowGrid(context, dpi(70)).also(::addVoiceControls)) })
-        if (wobble) left.addView(scopePanel(dpi(110)))
+        if (vox) left.addView(voxPanel(dpi(130))) else if (wobble) left.addView(scopePanel(dpi(110)))
         left.addView(panel("EFFECTS · MASTER").apply { addView(FlowGrid(context, dpi(70)).also(::addFxControls)) })
         right.addView(sequencerPanel())
 
@@ -169,6 +197,41 @@ class BassScreen(
             content.addView(left, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
         return scroll
+    }
+
+    /** The voice synth's panel: REC, the phrase length, the input level, and the melody as a piano roll. */
+    private fun voxPanel(height: Int): View = panel("VOICE → MELODY").apply {
+        val s = session!!
+        val body = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        val left = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        voxRec = PadButton(context, "REC VOICE", hasLed = true).apply {
+            setOnClickListener {
+                if (s.busy) s.toggle()
+                else host.requestPermission(Manifest.permission.RECORD_AUDIO) { granted ->
+                    if (granted) s.toggle() else host.toast("Microphone permission is needed to record")
+                }
+            }
+        }
+        voxBars = PadButton(context, "2 BARS", dark = false).apply {
+            setOnClickListener {
+                s.bars = when (s.bars) { 1 -> 2; 2 -> 4; else -> 1 }
+                setLabel("${s.bars} BAR" + if (s.bars > 1) "S" else "")
+            }
+        }
+        voxMeter = LevelMeter(context)
+        left.addView(voxRec, LinearLayout.LayoutParams(dpi(120), 0, 1f))
+        left.addView(voxBars, LinearLayout.LayoutParams(dpi(120), dpi(40)).apply { topMargin = dpi(4) })
+        left.addView(voxMeter, LinearLayout.LayoutParams(dpi(120), dpi(12)).apply { topMargin = dpi(4) })
+        body.addView(left, LinearLayout.LayoutParams(dpi(120), height))
+        val roll = MelodyView(context, s, engine) { if (engine.currentStep >= 0) engine.playingPattern * 16 + engine.currentStep else -1 }
+        scope = null
+        melody = roll
+        body.addView(roll, LinearLayout.LayoutParams(0, height, 1f).apply { marginStart = dpi(8) })
+        voxStatus = TextView(context).apply {
+            setTextColor(Palette.inkMuted); textSize = 11f; text = s.message
+        }
+        addView(voxStatus)
+        addView(body)
     }
 
     /** The wobble page's filter display, in a panel. */
@@ -196,7 +259,7 @@ class BassScreen(
         }
         val titles = column()
         titles.addView(TextView(context).apply {
-            text = context.getString(if (wobble) R.string.title_wobble else R.string.app_name)
+            text = context.getString(if (vox) R.string.title_vox else if (wobble) R.string.title_wobble else R.string.app_name)
             setTextColor(Palette.panelText)
             textSize = if (compact) 20f else 24f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -204,6 +267,7 @@ class BassScreen(
         })
         titles.addView(TextView(context).apply {
             text = when {
+                vox -> context.getString(R.string.subtitle_vox)
                 wobble -> context.getString(R.string.subtitle_wobble)
                 number > 1 -> context.getString(R.string.subtitle_n, number)
                 else -> context.getString(R.string.subtitle)
@@ -405,7 +469,7 @@ class BassScreen(
     private fun utilityGrid(columns: IntArray, cellHeight: Int = 0): View {
         val grid = FlowGrid(context, dpi(64), cellHeight = cellHeight, allowedColumns = columns)
         grid.addView(pad("PRESET") { v -> showPresets(v) })
-        grid.addView(pad("RANDOM") { modifyPattern { if (wobble) Presets.randomizeWobble(bank, pattern) else Presets.randomize(bank, pattern) } })
+        grid.addView(pad("RANDOM") { modifyPattern { if (vox) Presets.randomizeLead(bank, pattern) else if (wobble) Presets.randomizeWobble(bank, pattern) else Presets.randomize(bank, pattern) } })
         grid.addView(pad("CLEAR") { modifyPattern { bank.clear(pattern) } })
         grid.addView(pad("UNDO") { restoreUndo() })
         grid.addView(pad("COPY") {
@@ -522,7 +586,7 @@ class BassScreen(
 
     private fun showPresets(anchor: View) {
         PopupMenu(context, anchor).apply {
-            val presets = if (wobble) Presets.wobble else Presets.all
+            val presets = if (vox) Presets.lead else if (wobble) Presets.wobble else Presets.all
             presets.forEachIndexed { i, p -> menu.add(0, i, i, "${p.name}  ·  ${p.bpm} BPM") }
             setOnMenuItemClickListener { item ->
                 val p = presets[item.itemId]
@@ -543,7 +607,7 @@ class BassScreen(
         val params = Param.entries.associateWith { engine.get(it) }
         val steps = snapshot()
         val len = steps[0]
-        host.requestExport((if (wobble) "vtlo-wobble" else "vtlo-303${if (number > 1) "-$number" else ""}") + "-pattern-${patternLabel(pattern)}.wav") { out ->
+        host.requestExport((if (vox) "vtlo-voxsynth" else if (wobble) "vtlo-wobble" else "vtlo-303${if (number > 1) "-$number" else ""}") + "-pattern-${patternLabel(pattern)}.wav") { out ->
             WavExporter.export(out, loops = 4, patternLength = len, wobble = wobble) { e ->
                 params.forEach { (p, v) -> e.set(p, v) }
                 e.bank.setLength(0, len)
@@ -625,6 +689,10 @@ class BassScreen(
         keyboard.highlighted = if (PatternBank.gate(s) && n in 0..12) n else -1
     }
 
+    override fun onHostStop() {
+        session?.let { if (it.busy) it.cancel() }
+    }
+
     override fun onTransportChanged(playing: Boolean) {
         playButton.active = playing
         playButton.setLabel(if (playing) "STOP" else "RUN")
@@ -633,6 +701,18 @@ class BassScreen(
 
     override fun onFrame(playing: Boolean) {
         scope?.invalidate() // the live wobble
+        session?.let { sn ->
+            sn.tick()
+            voxRec?.apply { active = sn.busy; if (text != (if (sn.busy) "STOP" else "REC VOICE")) setLabel(if (sn.busy) "STOP" else "REC VOICE") }
+            voxMeter?.level = recorder.level
+            voxStatus?.let { if (it.text.toString() != sn.message) it.text = sn.message }
+            melody?.invalidate()
+            if (sn.state != lastVoxState) {
+                lastVoxState = sn.state
+                if (sn.state == VoxSession.State.DONE) { refreshAll(); host.toast("Melody ready: " + sn.message) }
+                else if (sn.state == VoxSession.State.ERROR) host.toast(sn.message)
+            }
+        }
         val step = if (playing && engine.playingPattern == pattern) engine.currentStep else -1
         if (step != lastStep) {
             if (lastStep in cells.indices) cells[lastStep].apply { this.playing = false; invalidate() }

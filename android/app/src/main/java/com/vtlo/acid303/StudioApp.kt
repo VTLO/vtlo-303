@@ -27,6 +27,7 @@ class StudioApp : InstrumentApp() {
     val bass2: AcidEngine get() = engine.bass2
     val drums2: DrumEngine get() = engine.drums2
     val wobble: AcidEngine get() = engine.wobble
+    val vox: AcidEngine get() = engine.vox
     val fx get() = engine.fx
     private lateinit var drumSamples: SampleBank
 
@@ -62,8 +63,10 @@ class StudioApp : InstrumentApp() {
         DrumStore.restore(this, drums2, number = 2)
         val wobble = AcidEngine(sampleRate, wobble = true)
         restoreBass(wobble, PREFIX_WOBBLE)
+        val vox = AcidEngine(sampleRate, vox = true)
+        restoreBass(vox, PREFIX_VOX)
         // The first bass line's tempo and swing win at start-up; StudioEngine keeps them in step after.
-        engine = StudioEngine(bass, drums, sampler, bass2, drums2, wobble)
+        engine = StudioEngine(bass, drums, sampler, bass2, drums2, wobble, vox)
         engine.parts.forEachIndexed { i, part -> part.on = prefs().getBoolean(PART_KEYS[i], true) }
         restoreFx()
         engine.parts.forEachIndexed { i, part -> prefs().getString("pads_${PART_KEYS[i].removeSuffix("_on")}", null)?.let(part.loop::load) }
@@ -95,6 +98,7 @@ class StudioApp : InstrumentApp() {
             saveBass(this, bass, "")
             saveBass(this, bass2, PREFIX_2)
             saveBass(this, wobble, PREFIX_WOBBLE)
+            saveBass(this, vox, PREFIX_VOX)
             engine.parts.forEachIndexed { i, part -> putBoolean(PART_KEYS[i], part.on) }
             engine.parts.forEachIndexed { i, part -> putString("pads_${PART_KEYS[i].removeSuffix("_on")}", part.loop.serialize()) }
             putBoolean("click", engine.click)
@@ -124,6 +128,7 @@ class StudioApp : InstrumentApp() {
     private fun saveBass(e: android.content.SharedPreferences.Editor, bass: AcidEngine, prefix: String) {
         e.putString(prefix + KEY_PATTERNS, bass.bank.serialize())
         e.putInt(prefix + KEY_SELECTED, bass.selectedPattern)
+        e.putInt(prefix + "chain", bass.chain)
         Param.entries.forEach { e.putFloat(prefix + it.key, bass.get(it)) }
     }
 
@@ -133,6 +138,7 @@ class StudioApp : InstrumentApp() {
         if (!bass.bank.deserialize(data)) return false
         Param.entries.forEach { bass.set(it, p.getFloat(prefix + it.key, bass.defaultOf(it))) }
         bass.selectedPattern = p.getInt(prefix + KEY_SELECTED, 0).coerceIn(0, PatternBank.PATTERNS - 1)
+        bass.chain = p.getInt(prefix + "chain", 1).coerceIn(1, 8)
         return true
     }
 
@@ -142,7 +148,8 @@ class StudioApp : InstrumentApp() {
         const val KEY_SELECTED = "selected"
         const val PREFIX_2 = "b2_"
         const val PREFIX_WOBBLE = "wob_"
-        // In part order (bass 1, bass 2, wobble, drums 1, drums 2, sampler); keyed by name so older saves still apply.
-        val PART_KEYS = listOf("bass_on", "bass2_on", "wobble_on", "drums_on", "drums2_on", "sampler_on")
+        const val PREFIX_VOX = "vox_"
+        // In part order (bass 1, bass 2, wobble, voice synth, drums 1, drums 2, sampler); keyed by name so older saves still apply.
+        val PART_KEYS = listOf("bass_on", "bass2_on", "wobble_on", "vox_on", "drums_on", "drums2_on", "sampler_on")
     }
 }

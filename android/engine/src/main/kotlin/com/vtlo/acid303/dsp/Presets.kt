@@ -89,6 +89,30 @@ object Presets {
         bank.setLength(pattern, PatternBank.STEPS)
     }
 
+    /** Melodic patterns for the voice synth (a lead): short hooks in A minor, to play with before a voice is recorded. */
+    val lead = listOf(
+        Preset("Hook", 128, pat(
+            "57a", REST, 60, REST, "64a", "64s", REST, 60, "62a", REST, 60, REST, "57a", "57s", "57s", REST)),
+        Preset("Pentatonic Run", 135, pat(
+            "57a", 60, 62, 64, "67a", 64, 62, 60, "57a", 60, 62, 64, "69a", 67, 64, 62)),
+        Preset("Sad Line", 100, pat(
+            "64a", "64s", "64s", "64s", "62s", "62s", "60a", "60s", "57a", "57s", "57s", "57s", REST, REST, REST, REST)),
+        Preset("Stabs", 140, pat(
+            REST, REST, "69a", REST, REST, "69a", REST, REST, REST, REST, "67a", REST, "64a", REST, REST, REST)),
+    )
+
+    /** A random lead line in A minor pentatonic, in the middle of the synth's range. */
+    fun randomizeLead(bank: PatternBank, pattern: Int, random: Random = Random.Default) {
+        val notes = intArrayOf(57, 60, 62, 64, 67, 69, 72)
+        var note = 57
+        for (i in 0 until PatternBank.STEPS) {
+            val gate = random.nextFloat() > 0.3f
+            if (random.nextFloat() > 0.45f) note = notes[random.nextInt(notes.size)]
+            bank.setStep(pattern, i, PatternBank.pack(note, gate, accent = gate && random.nextFloat() > 0.75f, slide = gate && random.nextFloat() > 0.6f))
+        }
+        bank.setLength(pattern, PatternBank.STEPS)
+    }
+
     /** A random wobble line: low notes, mostly held, a few octave jumps. */
     fun randomizeWobble(bank: PatternBank, pattern: Int, random: Random = Random.Default) {
         val notes = intArrayOf(29, 29, 29, 31, 32, 34, 36, 41)

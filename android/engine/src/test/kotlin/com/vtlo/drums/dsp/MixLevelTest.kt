@@ -74,6 +74,7 @@ class MixLevelTest {
             AcidEngine(FS).also { Presets.load(it.bank, 0, Presets.all[0]); it.set(Param.TEMPO, Param.bpmToNorm(130f)) },
             drums, SamplerEngine(FS), AcidEngine(FS), DrumEngine(FS, samples),
             AcidEngine(FS, wobble = true).also { Presets.load(it.bank, 0, Presets.wobble[0]) },
+            AcidEngine(FS, vox = true),
         )
         measure("studio: 303 + 909 House", studio)
     }

@@ -74,7 +74,7 @@ class StudioTest {
     fun secondBassAndDrumsStartEmptyAndSurviveRestart() {
         val dir = tempDir()
         val a = Studio(dir, sampleRate = 48000)
-        assertEquals(6, a.engine.parts.size)
+        assertEquals(7, a.engine.parts.size)
         // Fresh: nothing programmed on the new pages, the original mix is unchanged.
         assertTrue((0 until 16).all { a.bass2.bank.step(0, it) and (1 shl 8) == 0 })
         assertTrue(a.drums2.bank.row(0, 0) == 0)
@@ -175,8 +175,8 @@ class StudioTest {
         val studio = Studio(tempDir(), sampleRate = 48000)
         val host = FakeHost(studio)
         var opened = false
-        val deck = com.vtlo.desktop.ui.PadDeck(host, 3, expanded = false) { opened = it } // page 4 = DRUMS 1 (after the wobble synth)
-        val part = studio.engine.parts[3]
+        val deck = com.vtlo.desktop.ui.PadDeck(host, 4, expanded = false) { opened = it } // page 5 = DRUMS 1 (after the wobble and voice synths)
+        val part = studio.engine.parts[4]
         assertEquals(1, deck.widgets().size) // only the handle while hidden
         assertEquals(com.vtlo.desktop.ui.PadDeck.HANDLE_HEIGHT, deck.height, 0f)
         deck.setExpanded(true, notify = true)

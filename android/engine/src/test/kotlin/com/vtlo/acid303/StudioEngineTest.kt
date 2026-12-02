@@ -28,7 +28,7 @@ class StudioEngineTest {
     }
 
     private fun studio() = StudioEngine(
-        AcidEngine(FS), DrumEngine(FS, samples), SamplerEngine(FS), AcidEngine(FS), DrumEngine(FS, samples), AcidEngine(FS, wobble = true),
+        AcidEngine(FS), DrumEngine(FS, samples), SamplerEngine(FS), AcidEngine(FS), DrumEngine(FS, samples), AcidEngine(FS, wobble = true), AcidEngine(FS, vox = true),
     ).apply {
         sampler.setSample(0, samples.get(Kit.TR808, 0))
         sampler.bank.toggle(0, 0, 0)
@@ -87,9 +87,9 @@ class StudioEngineTest {
     @Test
     fun secondBassAndDrumsAreIndependentInstrumentsInTheSameMix() {
         val s = studio()
-        assertEquals(6, s.parts.size)
+        assertEquals(7, s.parts.size)
         // Page order groups the instruments: bass 1 and 2, the wobble synth, drums 1 and 2, then the sampler.
-        assertEquals(listOf<Any>(s.bass, s.bass2, s.wobble, s.drums, s.drums2, s.sampler), s.parts.map { it.engine })
+        assertEquals(listOf<Any>(s.bass, s.bass2, s.wobble, s.vox, s.drums, s.drums2, s.sampler), s.parts.map { it.engine })
         // Fresh second instruments are silent: the original mix is untouched until they are programmed.
         s.partOf(s.bass).on = false; s.partOf(s.drums).on = false; s.partOf(s.sampler).on = false
         s.play()

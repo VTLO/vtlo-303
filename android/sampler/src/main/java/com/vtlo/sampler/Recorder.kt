@@ -75,6 +75,14 @@ class Recorder(private val context: Context, val sampleRate: Int) {
         return true
     }
 
+    /** The last [count] captured samples (zero padded at the start): for a live pitch read-out. */
+    fun recent(count: Int): FloatArray {
+        val n = frames
+        val out = FloatArray(count)
+        for (i in 0 until count) { val j = n - count + i; if (j in 0 until n) out[i] = buffer[j] }
+        return out
+    }
+
     /** Stops and returns the captured audio (empty if nothing was recorded). */
     fun stop(): FloatArray {
         running = false

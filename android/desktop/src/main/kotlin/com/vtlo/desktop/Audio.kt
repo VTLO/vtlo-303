@@ -123,6 +123,15 @@ class Recorder(val sampleRate: Int) {
         return null
     }
 
+    /** The last [count] captured samples (zero padded at the start): for a live pitch read-out. */
+    fun recent(count: Int): FloatArray {
+        val n = frames
+        val out = FloatArray(count)
+        val from = n - count
+        for (i in 0 until count) { val j = from + i; if (j in 0 until n) out[i] = buffer[j] }
+        return out
+    }
+
     fun stop(): FloatArray {
         running = false
         thread?.join(1000)

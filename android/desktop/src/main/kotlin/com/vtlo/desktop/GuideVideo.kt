@@ -44,9 +44,15 @@ import kotlin.math.min
  */
 class GuideVideo(private val window: StudioWindow, private val studio: Studio, private val scenario: String = "guide") {
     private val fps = 15
-    private val width = 1280
-    private val height = 720
-    private val uiHeight = 656
+    // The video is rendered at 1920 x 1080: the interface is drawn natively at that size (not scaled up), and the
+    // captions and cards are laid out on a 1280 x 720 canvas and scaled by [k].
+    private val k = 1.5f
+    private val lw = 1280
+    private val lh = 720
+    private val luiH = 656
+    private val width = (lw * k).toInt()
+    private val height = (lh * k).toInt()
+    private val uiHeight = (luiH * k).toInt()
     private val fs = studio.sampleRate
     private val chunk = fs / fps
 
@@ -476,7 +482,10 @@ class GuideVideo(private val window: StudioWindow, private val studio: Studio, p
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
         g.color = Color(0x0E0D0C)
         g.fillRect(0, 0, width, height)
+        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
+        g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
         g.drawImage(ui, 0, 0, null)
+        g.scale(k.toDouble(), k.toDouble())
         drawCaption(g)
         // The title card fades out into the app; the end card fades in over it.
         if (scenario == "live") {
@@ -509,34 +518,34 @@ class GuideVideo(private val window: StudioWindow, private val studio: Studio, p
 
     private fun drawCaption(g: Graphics2D) {
         g.color = Color(0x0E0D0C)
-        g.fillRect(0, uiHeight, width, height - uiHeight)
+        g.fillRect(0, luiH, lw, lh - luiH)
         g.color = Color(0x3A3633)
-        g.fillRect(0, uiHeight, width, 2)
+        g.fillRect(0, luiH, lw, 2)
         val c = captions.lastOrNull { it.t <= now } ?: return
         val fade = ((now - c.t) / 0.35).coerceIn(0.0, 1.0)
         g.font = font(27f).deriveFont(java.awt.Font.BOLD)
         g.color = Color(0xF0ECE6.toInt() and 0xFFFFFF or ((fade * 255).toInt() shl 24), true)
         val w = g.fontMetrics.stringWidth(c.text)
-        g.drawString(c.text, (width - w) / 2, uiHeight + 42)
+        g.drawString(c.text, (lw - w) / 2, luiH + 42)
     }
 
     private fun card(g: Graphics2D, title: String, sub: String, line: String, alpha: Double, coinBack: Boolean = false) {
         if (alpha <= 0.0) return
         val saved = g.composite
         g.composite = java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, alpha.toFloat())
-        g.paint = GradientPaint(0f, 0f, Color(0x0E0D0C), 0f, height.toFloat(), Color(0x23201D))
-        g.fillRect(0, 0, width, height)
+        g.paint = GradientPaint(0f, 0f, Color(0x0E0D0C), 0f, lh.toFloat(), Color(0x23201D))
+        g.fillRect(0, 0, lw, lh)
         // The coin sways on one face (robot on the title card, smiley on the end card) instead of spinning edge-on.
-        Coin().draw(g, width / 2f, 230f, 92f, ((if (coinBack) PI else 0.0) + 0.7 * kotlin.math.sin(now * 2.2)).toFloat())
+        Coin().draw(g, lw / 2f, 230f, 92f, ((if (coinBack) PI else 0.0) + 0.7 * kotlin.math.sin(now * 2.2)).toFloat())
         g.font = font(84f)
         g.color = Color(0xF4F1EA)
-        g.drawString(title, (width - g.fontMetrics.stringWidth(title)) / 2, 440)
+        g.drawString(title, (lw - g.fontMetrics.stringWidth(title)) / 2, 440)
         g.font = font(34f)
-        g.color = Color(0xFF3B2A)
-        g.drawString(sub, (width - g.fontMetrics.stringWidth(sub)) / 2, 500)
+        g.color = Color(0xFF9F2E)
+        g.drawString(sub, (lw - g.fontMetrics.stringWidth(sub)) / 2, 500)
         g.font = font(24f).deriveFont(java.awt.Font.PLAIN)
         g.color = Color(0xA39B91)
-        g.drawString(line, (width - g.fontMetrics.stringWidth(line)) / 2, 556)
+        g.drawString(line, (lw - g.fontMetrics.stringWidth(line)) / 2, 556)
         g.composite = saved
     }
 }
