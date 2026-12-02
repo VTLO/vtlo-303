@@ -1,2 +1,4 @@
-vtlo-hardtekno-tribe|Hardtekno Tribe|VTLO (PACTK)|155
-vtlo-tekno-nights|Tekno Nights|VTLO (PACTK)|148
+cyclone-part1|Cyclone Part 1|VTLO (PACTK)|0
+cyclone-part3|Cyclone Part 3|VTLO (PACTK)|0
+cyclone-part4|Cyclone Part 4|VTLO (PACTK)|0
+cyclone-part5|Cyclone Part 5|VTLO (PACTK)|0

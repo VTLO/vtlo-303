@@ -12,7 +12,7 @@ import java.nio.ByteOrder
 
 /** Decodes any audio file the device can play (MP3, AAC, OGG, FLAC, WAV…) into a stereo track at the engine rate. */
 object TrackDecoder {
-    const val MAX_SECONDS = 12 * 60
+    const val MAX_SECONDS = 14 * 60
 
     fun decode(context: Context, uri: Uri, title: String, artist: String, rate: Int): Track {
         val extractor = MediaExtractor()

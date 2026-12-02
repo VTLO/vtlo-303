@@ -18,7 +18,7 @@ class LoopzApp : InstrumentApp() {
 
     override fun createEngine(sampleRate: Int) {
         engine = LoopzEngine(sampleRate)
-        BuiltIn.addTo(library, sampleRate)
+        BuiltIn.addTo(library, sampleRate) { TrackDecoder.decode(this, android.net.Uri.fromFile(it), "", "", sampleRate) }
     }
 
     fun prefs() = getSharedPreferences("loopz", Context.MODE_PRIVATE)

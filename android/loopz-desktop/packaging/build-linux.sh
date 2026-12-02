@@ -14,7 +14,7 @@ common=(--name VTLoopz --app-version 1.0.0 --vendor VTLO
   --description "VTLoopz: a virtual DJ booth with two decks, vinyl feel, auto sync, effects and a mastering suite"
   --icon "$here/vtloopz.png"
   --input "$root/loopz-desktop/build/install/vtloopz/lib" --main-jar loopz-desktop.jar
-  --main-class com.vtlo.loopz.desktop.MainKt)
+  --main-class com.vtlo.loopz.desktop.MainKt --java-options -Xmx2g --add-modules java.base,java.desktop,java.logging,java.prefs,java.management,jdk.unsupported)
 
 jpackage --type app-image "${common[@]}" --dest "$work"
 cp "$here/README-linux.txt" "$work/VTLoopz/README.txt"

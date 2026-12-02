@@ -12,7 +12,7 @@ import javax.sound.sampled.AudioSystem
 
 /** Decoding audio files into tracks, and the built-in library. */
 object Tracks {
-    const val MAX_SECONDS = 12 * 60
+    const val MAX_SECONDS = 14 * 60
 
     /** Decodes [file] (WAV, AIFF, AU, and MP3 through the bundled decoder) to stereo at [rate]. */
     fun decode(file: File, rate: Int): Track {

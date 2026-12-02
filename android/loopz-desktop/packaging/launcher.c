@@ -15,7 +15,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE prev, PWSTR args, int show) {
 
     wchar_t cmd[4 * MAX_PATH];
     swprintf(cmd, 4 * MAX_PATH,
-        L"\"%ls\\runtime\\bin\\javaw.exe\" -cp \"%ls\\app\\*\" com.vtlo.loopz.desktop.MainKt", dir, dir);
+        L"\"%ls\\runtime\\bin\\javaw.exe\" -Xmx2g -cp \"%ls\\app\\*\" com.vtlo.loopz.desktop.MainKt", dir, dir);
 
     STARTUPINFOW si = { sizeof(si) };
     PROCESS_INFORMATION pi;

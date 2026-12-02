@@ -44,8 +44,8 @@ object Screenshots {
         shot(app, File(dir, "empty.png"), now + 300)
         // The booth: the two tekno tracks, one playing, one cued and synced.
         val songs = app.library.entries.filter { it.builtIn }
-        val a = songs.first { it.id.contains("hardtekno-tribe") }
-        val b = songs.first { it.id.contains("tekno-nights") }
+        val a = songs.first { it.id.contains("cyclone-part1") }
+        val b = songs.first { it.id.contains("cyclone-part3") }
         app.engine.load(0, a.load()); app.engine.load(1, b.load())
         app.engine.decks[0].seek(app.rate * 20.0); app.engine.decks[1].seek(app.rate * 7.0)
         app.engine.decks[0].hotCue(0); app.engine.decks[0].seek(app.rate * 24.0)

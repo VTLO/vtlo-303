@@ -307,8 +307,9 @@ the same pixels and the same controls.
 
 ![The booth](assets/loopz/booth.jpg)
 
-- **Empty decks at launch.** The library holds two simple tekno tracks (Hardtekno Tribe 155 BPM, Tekno Nights 148 BPM,
-  rendered with the 3O3 engine); everything else is yours. **ADD TRACKS** (MP3, WAV, AIFF; on Android any audio file) adds
+- **Empty decks at launch.** The library holds four tracks by VTLO (PACTK) only: *Cyclone* parts 1, 3, 4 and 5
+  (from [soundcloud.com/pactkhardtekno](https://soundcloud.com/pactkhardtekno), published by the artist under CC BY-NC-SA;
+  part 2 is not published there). Everything else is yours. **ADD TRACKS** (MP3, WAV, AIFF; on Android any audio file) adds
   files to the library, and on the desktop you can also **drop files on a deck** (left half of the window: deck A, right
   half: deck B). Your library is remembered between launches.
 - **Vinyl.** Motor spin-up and brake, platter touch and scratch, pitch fader (8, 16 or 50 %), cue and preview, 8 hot cues,

@@ -40,7 +40,7 @@ class App(private val dataDir: File, val rate: Int = pickOutputRate()) : Host {
     var frame: JFrame? = null
 
     init {
-        com.vtlo.loopz.BuiltIn.addTo(library, rate)
+        com.vtlo.loopz.BuiltIn.addTo(library, rate) { Tracks.decode(it, rate) }
         scene = LoopzScene(engine, library, this)
         restoreLibrary()
     }
