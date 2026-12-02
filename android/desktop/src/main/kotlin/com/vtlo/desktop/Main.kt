@@ -39,12 +39,22 @@ fun main(args: Array<String>) {
             shots.mkdirs()
             // A phrase on the voice synth, so its page shows a melody.
             com.vtlo.vox.VoxMelody(2, listOf(com.vtlo.vox.VoxNote(0, 4, 57, true), com.vtlo.vox.VoxNote(4, 2, 60, false), com.vtlo.vox.VoxNote(6, 4, 64, false), com.vtlo.vox.VoxNote(11, 3, 62, false), com.vtlo.vox.VoxNote(16, 8, 55, true), com.vtlo.vox.VoxNote(24, 4, 57, false), com.vtlo.vox.VoxNote(28, 3, 60, false)), FloatArray(0), 0.01, 0).writeTo(studio.vox)
+            // The studio playing, so the visualiser shows a mix: every snapshot follows a second or two of rendered audio.
+            window.toggleTransport()
+            val block = FloatArray(2048)
+            fun play(seconds: Double) { repeat((seconds * studio.sampleRate / 1024).toInt()) { studio.engine.render(block, 1024) } }
+            val w = 2400
+            val h = (w * StudioWindow.DH / StudioWindow.DW).toInt()
+            val hDeck = (w * (StudioWindow.DH + 203f) / StudioWindow.DW).toInt()
             listOf("bass", "bass2", "wobble", "voxsynth", "drums", "drums2", "sampler", "fx").forEachIndexed { i, name ->
-                ImageIO.write(window.snapshot(2400, 1488, i), "png", File(shots, "desktop-$name.png"))
+                play(1.9)
+                ImageIO.write(window.snapshot(w, h, i), "png", File(shots, "desktop-$name.png"))
             }
-            ImageIO.write(window.snapshot(2400, 1974, 4, deckOpen = true), "png", File(shots, "desktop-deck-drums.png"))
-            ImageIO.write(window.snapshot(2400, 1974, 0, deckOpen = true), "png", File(shots, "desktop-deck-bass.png"))
-            listOf(0, 3).forEach { g -> ImageIO.write(window.snapshot(2400, 1488, 0, guidePage = g), "png", File(shots, "desktop-guide-$g.png")) }
+            play(1.9)
+            ImageIO.write(window.snapshot(w, hDeck, 4, deckOpen = true), "png", File(shots, "desktop-deck-drums.png"))
+            play(1.9)
+            ImageIO.write(window.snapshot(w, hDeck, 0, deckOpen = true), "png", File(shots, "desktop-deck-bass.png"))
+            listOf(0, 3).forEach { g -> ImageIO.write(window.snapshot(w, h, 0, guidePage = g), "png", File(shots, "desktop-guide-$g.png")) }
             exitProcess(0)
         }
         window.show()

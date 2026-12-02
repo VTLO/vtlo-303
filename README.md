@@ -29,6 +29,10 @@ Flat surfaces and thin edges, every panel with a title bar and a power dot, knob
 
 - **Level meters**: each instrument's switch in the top bar carries a slim meter (teal, yellow near the top, pink at the clip),
   so you can see who is loud while you set the gain.
+- **Live visualiser** under every page, moving with the music: stereo master meters with peak hold (0 to -48 dB), a spectrum
+  analyser on a logarithmic frequency axis (the whole mix filled in teal, the page's own instrument outlined in orange,
+  peak caps), an oscilloscope of that instrument (the whole mix on FX) and the rhythm: four beat lamps pulsing on the
+  beat, the bar and beat count, the tempo and the 16 steps of the bar.
 - **Filter display** on WOBBLE: the 24 dB low-pass over a logarithmic frequency axis, with the closed (orange) and open (pink)
   positions and the live curve (teal) sweeping with the LFO on the beat, cutoff handles included.
 - **High resolution**: everything is drawn as vectors at the window's real pixel size (no bitmap scaling), with quality

@@ -48,6 +48,7 @@ class MainActivity : Activity(), ScreenHost {
 
     private lateinit var screens: List<InstrumentScreen>
     private lateinit var pager: PagerLayout
+    private lateinit var viz: VizBarView
     private val decks = arrayOfNulls<PadDeck>(PAGES.size)
     private val tabs = ArrayList<PadButton>()
     private val partButtons = ArrayList<PadButton>()
@@ -72,6 +73,8 @@ class MainActivity : Activity(), ScreenHost {
             }
             screens[pager.currentPage].onFrame(playing)
             decks[pager.currentPage]?.onFrame(playing)
+            viz.part = if (pager.currentPage < app.engine.parts.size) pager.currentPage else -1
+            viz.invalidate()
             Choreographer.getInstance().postFrameCallback(this)
         }
     }
@@ -180,6 +183,8 @@ class MainActivity : Activity(), ScreenHost {
             }
         }
         column.addView(pager, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        viz = VizBarView(this, app.engine) { transport.playing }
+        column.addView(viz, LinearLayout.LayoutParams(MATCH_PARENT, dpi(if (isLandscape()) 66 else 78)).apply { setMargins(dpi(4), dpi(3), dpi(4), dpi(3)) })
         return root
     }
 

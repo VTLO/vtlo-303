@@ -6,6 +6,7 @@ import com.vtlo.core.audio.SequencerEngine
 import com.vtlo.core.dsp.SoftLimiter
 import com.vtlo.fx.FxRack
 import com.vtlo.pads.PadLoop
+import com.vtlo.viz.SignalTap
 import kotlin.math.max
 import com.vtlo.drums.dsp.DrumEngine
 import com.vtlo.drums.dsp.DrumParam
@@ -32,6 +33,13 @@ class StudioEngine(
     /** The voice synth (an [AcidEngine] built with `vox = true`): plays the melody taken from a recorded voice. */
     val vox: AcidEngine,
 ) : SequencerEngine {
+
+    /** The master output (mono) and its stereo peaks, for the displays. */
+    val masterTap = SignalTap(8192)
+    @Volatile var masterPeakL = 0f
+        private set
+    @Volatile var masterPeakR = 0f
+        private set
 
     /** Master effects, applied to the whole mix. */
     val fx = FxRack(bass.sampleRate)
@@ -67,6 +75,9 @@ class StudioEngine(
 
         /** The part's recent output peak (linear, 0..1+), decaying over about a third of a second: for level meters. */
         @Volatile var level = 0f
+
+        /** The part's recent output (mono), for the spectrum and oscilloscope displays. */
+        val tap = SignalTap(8192)
         val loop = PadLoop()
         internal var buf = FloatArray(0)
         internal var lastBassPad = -1
@@ -255,6 +266,7 @@ class StudioEngine(
                 out[i + 1] += r
                 val m = max(kotlin.math.abs(l), kotlin.math.abs(r))
                 if (m > peak) peak = m
+                p.tap.push((l + r) * 0.5f)
                 i += 2
             }
             p.gain = g
@@ -263,7 +275,18 @@ class StudioEngine(
         fx.process(out, frames, tempo, blockBeat)
         if (click && running) addClick(out, frames, tempo)
         beatClock += frames * tempo / 60.0 / bass.sampleRate
-        for (i in 0 until n) out[i] = SoftLimiter.process(out[i].toDouble()).toFloat()
+        var pl = 0f
+        var pr = 0f
+        for (i in 0 until n) {
+            val v = SoftLimiter.process(out[i].toDouble()).toFloat()
+            out[i] = v
+            val a = kotlin.math.abs(v)
+            if (i and 1 == 0) { if (a > pl) pl = a } else if (a > pr) pr = a
+        }
+        masterTap.pushStereo(out, frames)
+        val fall = exp(-frames / (0.3 * bass.sampleRate)).toFloat()
+        masterPeakL = max(pl, masterPeakL * fall)
+        masterPeakR = max(pr, masterPeakR * fall)
     }
 
     private companion object {

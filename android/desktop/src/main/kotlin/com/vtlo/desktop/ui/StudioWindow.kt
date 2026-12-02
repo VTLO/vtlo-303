@@ -148,6 +148,8 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
         }
         // Upper-right emblem, flipping continuously; not interactive, so it never takes a click.
         strip.add(Coin().place(962f, 3f, 34f, 34f))
+        // The live visualiser under every page: levels, spectrum, scope, rhythm.
+        strip.add(VizBar(studio.engine, studio.sampleRate, { if (page < PART_NAMES.size) page else -1 }, { transportOn }).place(8f, VIZ_Y, 984f, VIZ_H))
     }
 
     private fun setMenu() {
@@ -478,7 +480,10 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
         /** Mix switches for the first five pages; the FX page acts on the whole mix. */
         val PART_NAMES = listOf("B1", "B2", "WB", "VX", "D1", "D2", "SMP")
         const val DW = 1000f
-        const val DH = 620f
+        /** The visualiser band under the pages. */
+        const val VIZ_Y = 624f
+        const val VIZ_H = 76f
+        const val DH = 704f
 
         /** The app icon: a resonant sawtooth, as on Android. */
         fun icon(size: Int): BufferedImage {
