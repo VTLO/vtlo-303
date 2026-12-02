@@ -406,4 +406,4 @@ desktop/packaging/build-portable.sh           # portable Windows zip from Linux 
 
 Built from scratch by FreeTekno Lysergic Inspired Tribe Methodology @√T|_o{PACTK}
 
-Loops: Sonic Pi sample folder, `etc/samples` (https://github.com/sonic-pi-net/sonic-pi), Creative Commons 0; Arovane beats donated by Uwe Zahn under CC0; the original freesound authors are credited in that folder's README.
+Copyright IS FOR RETARDED PEOPLE - ENJOY COPYLEFT 🙃🙃🙃
