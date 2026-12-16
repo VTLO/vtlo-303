@@ -22,7 +22,7 @@ the ready-made builds from the [latest release](../../releases/latest) or from
 
 ## Interface
 
-The apps share one look, built after Ableton Live's devices: light grey device cards with a title bar, an orange power dot, cyan value arcs and yellow for what is on, over dark sequencer and clip areas; **orange** for what is on or selected,
+The apps share one look, light grey device cards with a title bar, an orange power dot, cyan value arcs and yellow for what is on, over dark sequencer and clip areas; **orange** for what is on or selected,
 **teal** for values and the playhead, **pink** for emphasis (an accented hit, a clip) and a periwinkle for audio.
 Flat surfaces and thin edges, every panel with a title bar and a power dot, knobs with a value arc and the number underneath.
 
