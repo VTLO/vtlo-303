@@ -10,7 +10,7 @@
   <a href="assets/live-set.mp4" title="Easy way User's Manual"><img src="assets/live-set.webp" width="640" alt="Easy way User's Manual"></a>
 </p>
 
-# VTLO 303
+# VTLO 303_
 
 **VTLO 3O3** is a standalone, offline studio built around the TB-303: two bass lines, a **WOBBLE**
 synth for dubstep and drum and bass, a **VOXSYNTH** that plays your voice back as a synth, a **DRUMS** page with two layers and a library of twelve kits (TR-606, 808, 909, 707, 505, LinnDrum, DMX and sample-pack kits), a **DLOOPER** page that plays audio loops locked to the tempo (amen breaks, drum and bass, ten more free drum loops, your own files), a sampler, six tempo-synced master effects, a **MASTER** page for mastering the output and a 16-pad loop-recording deck,
