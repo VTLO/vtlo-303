@@ -8,8 +8,9 @@ import javax.imageio.ImageIO
 
 /** Renders the scene without a window or a sound card: the intro at a few moments, the guide, and the booth playing two tracks. */
 object Screenshots {
-    private fun shot(app: App, file: File, now: Long, w: Int = 2000) {
-        val h = (w * LoopzScene.DH / LoopzScene.DW).toInt()
+    private fun shot(app: App, file: File, now: Long, w: Int = 2000, aspect: Float = LoopzScene.DW / LoopzScene.DH) {
+        app.scene.layout(aspect)
+        val h = (w / aspect).toInt()
         val img = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB)
         val g = img.createGraphics()
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
@@ -17,7 +18,7 @@ object Screenshots {
         g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
         g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE)
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
-        g.scale(w / LoopzScene.DW.toDouble(), w / LoopzScene.DW.toDouble())
+        g.scale(w / app.scene.dw.toDouble(), w / app.scene.dw.toDouble())
         app.scene.paint(AwtGfx(g), now)
         g.dispose()
         ImageIO.write(img, "png", file)
@@ -59,10 +60,16 @@ object Screenshots {
         app.engine.fx.on = true
         render(app, 4.0)
         shot(app, File(dir, "booth.png"), now + 400)
+        // Full screen on a wide display (20:9 phone in landscape, 16:9 monitor).
+        shot(app, File(dir, "booth-wide.png"), now + 450, 2200, 20f / 9f)
+        shot(app, File(dir, "booth-16x9.png"), now + 450, 2000, 16f / 9f)
         // The studio page: effects rack and mastering suite.
         app.engine.master.preset("CLUB"); app.engine.fx.kind = com.vtlo.loopz.BeatFx.Kind.ECHO; app.engine.fx.feedback = 0.6f
+        app.scene.layout(LoopzScene.DW / LoopzScene.DH)
         app.scene.pointerDown(0, 650f, 16f); app.scene.pointerUp(0, 650f, 16f)
         render(app, 1.0)
         shot(app, File(dir, "studio.png"), now + 500)
+        shot(app, File(dir, "studio-wide.png"), now + 500, 2200, 20f / 9f)
+        app.scene.layout(LoopzScene.DW / LoopzScene.DH)
     }
 }

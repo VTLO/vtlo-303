@@ -160,4 +160,12 @@ class SceneTest {
         val g = CountingGfx(); s.paint(g, 5000)
         assertTrue(g.texts.contains("Bravo") && !g.texts.contains("Alpha"))
     }
+
+    @Test fun theSceneFitsWideScreensAndStaysClassicOnNarrowOnes() {
+        val s = scene()
+        s.layout(2.2f); assertEquals(LoopzScene.MAX_DW, s.dw, 0.01f)
+        val g = CountingGfx(); s.paint(g, 5000)
+        s.layout(16f / 9f); assertEquals(660f * 16f / 9f, s.dw, 0.5f)
+        s.layout(1.0f); assertEquals(LoopzScene.DW, s.dw, 0.01f)
+    }
 }

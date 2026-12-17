@@ -36,7 +36,7 @@ class Intro(private val host: Host, private val done: () -> Unit) : Overlay() {
         if (t > TOTAL && !finished) { finished = true; done(); return }
         val fade = if (t > TOTAL - 0.6f) ((TOTAL - t) / 0.6f).coerceIn(0f, 1f) else 1f
         g.save(); g.alpha(fade)
-        g.color(Argb.rgb(0x0A0A0C)); g.fillRect(0f, 0f, LoopzScene.DW, LoopzScene.DH)
+        g.color(Argb.rgb(0x0A0A0C)); g.fillRect(-200f, 0f, LoopzScene.DW + 400f, LoopzScene.DH)
 
         // The art is shown at 4:3, centred a little to the left of the middle.
         val aw = 640f; val ah = 480f; val ax = (LoopzScene.DW - aw) / 2f; val ay = 90f

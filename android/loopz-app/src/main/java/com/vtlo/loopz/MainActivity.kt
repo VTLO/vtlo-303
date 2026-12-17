@@ -94,6 +94,7 @@ class MainActivity : Activity(), Host {
             window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         }
         volumeControlStream = android.media.AudioManager.STREAM_MUSIC
+        if (android.os.Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
     }
 
     override fun onStart() {
@@ -127,10 +128,15 @@ class MainActivity : Activity(), Host {
 
         override fun onDraw(canvas: Canvas) {
             canvas.drawColor(0xFF0B0B0D.toInt())
-            scale = min(width / LoopzScene.DW, height / LoopzScene.DH)
-            ox = (width - LoopzScene.DW * scale) / 2f; oy = (height - LoopzScene.DH * scale) / 2f
+            // Full screen in landscape: the scene takes the width of the screen (a wider design on long screens), keeping clear of a camera cut-out.
+            var l = 0f; var r = 0f
+            if (android.os.Build.VERSION.SDK_INT >= 28) rootWindowInsets?.displayCutout?.let { l = it.safeInsetLeft.toFloat(); r = it.safeInsetRight.toFloat() }
+            val availW = (width - l - r).coerceAtLeast(1f)
+            scene.layout(availW / height)
+            scale = min(availW / scene.dw, height / LoopzScene.DH)
+            ox = l + (availW - scene.dw * scale) / 2f; oy = (height - LoopzScene.DH * scale) / 2f
             canvas.translate(ox, oy); canvas.scale(scale, scale)
-            canvas.clipRect(0f, 0f, LoopzScene.DW, LoopzScene.DH)
+            canvas.clipRect(0f, 0f, scene.dw, LoopzScene.DH)
             scene.paint(AndroidGfx(canvas), SystemClock.uptimeMillis())
             postInvalidateOnAnimation()
         }

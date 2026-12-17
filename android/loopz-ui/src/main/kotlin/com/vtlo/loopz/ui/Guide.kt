@@ -25,7 +25,7 @@ class Guide(private val host: Host, private val done: () -> Unit) : Overlay() {
     override fun paint(g: Gfx, nowMs: Long) {
         if (start < 0) { start = nowMs; pageStart = nowMs }
         val t = (nowMs - pageStart) / 1000f
-        g.color(Argb.withAlpha(Argb.rgb(0x000000), 0.78f)); g.fillRect(0f, 0f, LoopzScene.DW, LoopzScene.DH)
+        g.color(Argb.withAlpha(Argb.rgb(0x000000), 0.78f)); g.fillRect(-200f, 0f, LoopzScene.DW + 400f, LoopzScene.DH)
         g.color(C.panel); g.fillRound(cardX, cardY, cardW, cardH, 12f)
         g.color(C.accent); g.strokeRound(cardX, cardY, cardW, cardH, 12f, 1.6f)
         val p = pages[page]

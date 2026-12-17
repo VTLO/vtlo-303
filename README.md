@@ -327,6 +327,10 @@ the same pixels and the same controls.
 
 ![Studio page](assets/loopz/studio.jpg)
 
+**Full screen.** The scene adapts to the screen: on Android in landscape and on Windows or Linux in full screen (`F11` or `Alt+Enter`, `Esc` to leave) the design widens to the shape of the display (up to about 2:1), the mixer, waveform strip and library take the extra room, and a camera cut-out is kept clear.
+
+![Full-screen layout](assets/loopz/booth-wide.jpg)
+
 Keys: `Q W E` = CUE PLAY SYNC of deck A, `I O P` = deck B, `Z X` = crossfader, arrows and Enter use the library.
 The guide and an animated intro (a puzzle that assembles the VTLO coin) are shown at each launch; GUIDE and INTRO in the top
 bar bring them back.

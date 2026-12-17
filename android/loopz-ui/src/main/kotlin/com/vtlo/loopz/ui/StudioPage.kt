@@ -10,7 +10,7 @@ import kotlin.math.sin
  * The STUDIO page: the editable effects rack on the left (kind, time, level, feedback, tone, mix, where it is inserted) and the
  * mastering suite on the right (EQ, compressor, colour, width, limiter, output meters, presets).
  */
-class StudioPage(private val e: LoopzEngine) {
+class StudioPage(private val e: LoopzEngine, dw: Float = LoopzScene.DW) {
     val ctls = ArrayList<Ctl>()
     private val fx = e.fx
     private val m = e.master
@@ -22,8 +22,9 @@ class StudioPage(private val e: LoopzEngine) {
 
     init {
         // ─── Effects rack ───
-        val lx = 8f; val top = 38f
-        ctls.add(Panel("FX RACK", { "${BeatFx.DIVISIONS[fx.division].label} beat  ·  ${listOf("master", "deck A", "deck B")[fx.target]}" }).place(lx, top, 484f, 470f))
+        val pw = (dw - 24f) / 2f; val pad = (pw - 484f) / 2f
+        val lx = 8f + pad; val top = 38f
+        ctls.add(Panel("FX RACK", { "${BeatFx.DIVISIONS[fx.division].label} beat  ·  ${listOf("master", "deck A", "deck B")[fx.target]}" }).place(8f, top, pw, 470f))
         BeatFx.Kind.entries.forEachIndexed { i, k ->
             ctls.add(Btn({ k.label }, onDown = { fx.kind = k }, lit = { fx.kind == k }, litColor = C.accent, textSize = 10f).place(lx + 16f + i * 117f, top + 30f, 111f, 28f))
         }
@@ -48,8 +49,8 @@ class StudioPage(private val e: LoopzEngine) {
         })
 
         // ─── Mastering suite ───
-        val rx = 508f
-        ctls.add(Panel("MASTERING SUITE", { if (m.on) "on" else "bypassed" }).place(rx, top, 484f, 470f))
+        val rx = 16f + pw + pad
+        ctls.add(Panel("MASTERING SUITE", { if (m.on) "on" else "bypassed" }).place(16f + pw, top, pw, 470f))
         ctls.add(Btn({ if (m.on) "ON" else "BYPASS" }, onDown = { m.on = !m.on }, lit = { m.on }, litColor = C.green, textSize = 10f).place(rx + 16f, top + 30f, 80f, 28f))
         listOf("FLAT", "CLUB", "WARM", "LOUD").forEachIndexed { i, n ->
             ctls.add(Btn({ n }, onDown = { m.preset(n) }, textSize = 10f).place(rx + 112f + i * 92f, top + 30f, 86f, 28f))

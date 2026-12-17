@@ -38,6 +38,21 @@ class App(private val dataDir: File, val rate: Int = pickOutputRate()) : Host {
     val scene: LoopzScene
     val output = AudioOutput(engine, rate)
     var frame: JFrame? = null
+    private var windowed: java.awt.Rectangle? = null
+
+    /** F11 or Alt+Enter: a borderless window over the whole screen, and back; Esc leaves full screen. */
+    fun toggleFullscreen(on: Boolean = !isFullscreen) {
+        val f = frame ?: return
+        if (on == isFullscreen) return
+        val dev = f.graphicsConfiguration?.device ?: java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice
+        f.dispose()
+        if (on) { windowed = f.bounds; f.isUndecorated = true; f.isVisible = true; dev.fullScreenWindow = f }
+        else { dev.fullScreenWindow = null; f.isUndecorated = false; windowed?.let { f.bounds = it }; f.isVisible = true }
+        isFullscreen = on
+        f.contentPane.getComponent(0).requestFocusInWindow()
+    }
+    var isFullscreen = false
+        private set
 
     init {
         com.vtlo.loopz.BuiltIn.addTo(library, rate) { Tracks.decode(it, rate) }
@@ -121,6 +136,8 @@ private class View(private val app: App) : JComponent() {
         addKeyListener(object : KeyAdapter() {
             override fun keyTyped(e: KeyEvent) { app.scene.keyTyped(e.keyChar) }
             override fun keyPressed(e: KeyEvent) {
+                if (e.keyCode == KeyEvent.VK_F11 || (e.keyCode == KeyEvent.VK_ENTER && e.isAltDown)) { app.toggleFullscreen(); return }
+                if (e.keyCode == KeyEvent.VK_ESCAPE && app.isFullscreen) { app.toggleFullscreen(false); return }
                 val ch = when (e.keyCode) { KeyEvent.VK_UP -> '↑'; KeyEvent.VK_DOWN -> '↓'; KeyEvent.VK_ENTER -> '\n'; else -> e.keyChar }
                 if (ch != KeyEvent.CHAR_UNDEFINED) app.scene.keyDown(ch, e.isShiftDown)
             }
@@ -138,10 +155,13 @@ private class View(private val app: App) : JComponent() {
         g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
         g.color = Color(0x0B0B0D); g.fillRect(0, 0, width, height)
-        scale = min(width / LoopzScene.DW, height / LoopzScene.DH)
-        ox = (width - LoopzScene.DW * scale) / 2; oy = (height - LoopzScene.DH * scale) / 2
+        // The scene takes the shape of the window: a wide design on wide windows and in full screen.
+        app.scene.layout(width.toFloat() / height.coerceAtLeast(1))
+        val dw = app.scene.dw
+        scale = min(width / dw, height / LoopzScene.DH)
+        ox = (width - dw * scale) / 2; oy = (height - LoopzScene.DH * scale) / 2
         g.translate(ox.toDouble(), oy.toDouble()); g.scale(scale.toDouble(), scale.toDouble())
-        g.clip = java.awt.geom.Rectangle2D.Float(0f, 0f, LoopzScene.DW, LoopzScene.DH)
+        g.clip = java.awt.geom.Rectangle2D.Float(0f, 0f, dw, LoopzScene.DH)
         app.scene.paint(AwtGfx(g), System.currentTimeMillis())
     }
 }
