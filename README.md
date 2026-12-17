@@ -387,7 +387,7 @@ third-party libraries.
   below). The "Android APK and Windows app" workflow also publishes
   `vtlo-3o3-windows`, a folder with `VTLO 3O3.exe` and its own Java runtime
   (built with `jpackage`). Unzip anywhere and run; nothing to install.
-- **Keys**: Space run/stop, Tab next screen (F1–F8 jump), Alt+1..8 scene, Esc panic; bass line
+- **Keys**: Space run/stop, Tab next screen (F1–F8 jump), Alt+1..8 scene, Esc panic, F11 / Alt+Enter full screen; bass line
   keyboard on Z S X D C V G B H N J M , ; sampler pads on Q W E R / A S D F.
   With a pad deck open, `1 2 3 4` / `Q W E R` / `A S D F` / `Z X C V` play its pads (top row
   to bottom row, several keys at once) instead of the page's own keys.

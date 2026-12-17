@@ -117,6 +117,19 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
         refreshStrip()
     }
 
+    private var fullscreen = false
+    private var windowed: java.awt.Rectangle? = null
+
+    /** F11 or Alt+Enter: the studio fills the whole screen (the design scales to fit, the rest is background); again to leave. */
+    private fun toggleFullscreen() {
+        val dev = frame.graphicsConfiguration?.device ?: java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice
+        frame.dispose()
+        if (!fullscreen) { windowed = frame.bounds; frame.isUndecorated = true; frame.isVisible = true; dev.fullScreenWindow = frame }
+        else { dev.fullScreenWindow = null; frame.isUndecorated = false; windowed?.let { frame.bounds = it }; frame.isVisible = true }
+        fullscreen = !fullscreen
+        canvas.requestFocusInWindow()
+    }
+
     fun show() {
         frame.isVisible = true
         studio.output.start()
@@ -343,6 +356,7 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
             closeGuideIfDone()
             return true
         }
+        if (pressed && (e.keyCode == KeyEvent.VK_F11 || (e.keyCode == KeyEvent.VK_ENTER && e.isAltDown))) { toggleFullscreen(); return true }
         if (pressed) when (e.keyCode) {
             KeyEvent.VK_SPACE -> { toggleTransport(); return true }
             KeyEvent.VK_TAB -> { setPage(page + if (e.isShiftDown) -1 else 1); return true }
