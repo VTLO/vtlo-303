@@ -14,7 +14,7 @@
 
 **VTLO 3O3** is a standalone, offline studio built around the TB-303: two bass lines, a **WOBBLE**
 synth for dubstep and drum and bass, a **VOXSYNTH** that plays your voice back as a synth, a **DRUMS** page with two layers and a library of twelve kits (TR-606, 808, 909, 707, 505, LinnDrum, DMX and sample-pack kits), a **DLOOPER** page that plays audio loops locked to the tempo (amen breaks, drum and bass, ten more free drum loops, your own files), a sampler, six tempo-synced master effects, a **MASTER** page for mastering the output and a 16-pad loop-recording deck,
-all on one transport. Two built-in **live sets** (UK Drum & Bass at 170 BPM, Hardtekno Tribe at
+all on one transport, with a **BRAIN** that evolves the bass lines and drum grooves while they play (no models to download, nothing online). Two built-in **live sets** (UK Drum & Bass at 170 BPM, Hardtekno Tribe at
 155 BPM) come with eight scenes each. It runs as an **Android app** and as a **Windows / Linux
 desktop app**; the **browser** version is the TB-303 bass line synth with the two videos. Download
 the ready-made builds from the [latest release](../../releases/latest) or from
@@ -87,6 +87,33 @@ reproduced here only to document how the original works.
 
 </details>
 
+## Quick start
+
+1. **Install** from [`downloads/`](downloads/): the APK on Android 8.0+, `VTLO-3O3-Setup-windows-x64.exe` on Windows 10/11 (the Linux packages and the browser zip are there too). Nothing else to install, nothing to sign in to.
+2. **Open the app.** The short guide shows itself the first time (eleven pages, in French; the **?** button in the top bar replays it).
+3. **Press RUN** (Space on the computer). Everything starts on one transport. Load a **LIVE** / **SET** to hear a full track at once.
+4. **Put notes in a bass line**: tap a step, pick its note on the keyboard, add ACCENT or SLIDE. Or press RANDOM or PRESET.
+5. **Evolve it with BRAIN** (see below) while it plays, and bring the line back with UNDO.
+6. **Save** the project (`.vtlo`) or **EXPORT** a loop as WAV.
+
+### BRAIN: evolving a line while it plays
+
+BRAIN is the last pad of the UTILITY panel on every bass screen (BASS 1, BASS 2, WOBBLE, VOXSYNTH) and on both drum layers. It rewrites the selected pattern in place, on the step grid, so the rest of the studio keeps playing. **UNDO** brings the previous version back, and the studio stays fully offline: it is plain code in the engine, with no model to download.
+
+| On the basses | What it does |
+|---|---|
+| **MORPH** | Moves the line toward the pattern you copied with COPY (or toward the next pattern of the bank if you copied nothing): about a third of the steps that still differ per press, so a few presses land on it. |
+| **MUTATE** | Changes a few steps: new notes taken from the line's own notes (sometimes an octave away), accents, slides and gates. **MUTATE+** is the wild version. |
+| **CONTINUE** | Keeps steps 1 to 8 and answers them with a new second half, drawn from the line itself and from the built-in acid lines, then snapped to the line's notes. Put a few notes in steps 1 to 8 first. |
+
+| On the drums | What it does |
+|---|---|
+| **GHOST** | Adds quiet hits between the hits on the hats, rim and clap, and moves some accents. Kick and snare are never touched. |
+| **FILL** | Turns the last four steps into a snare and tom roll that ends on a clap. |
+| **THIN** | Drops about a third of the hats, percussion and toms, to open the groove up for a break. |
+
+A good way to play it live: copy a line, change it, and MORPH back and forth between the two while MUTATE keeps it alive; use CONTINUE when you want an answer to a phrase you just played.
+
 ## The "Live act ? Always ready in my pocket"version (`android/`)
 
 <img src="assets/vtlo-coin.gif" width="96" align="right" alt="VTLO two-faced coin emblem">
@@ -115,6 +142,9 @@ for the first time you press REC.
   wobble restarts on every bar so it always lands on the beat. GLIDE is the slide time,
   RELEASE the note length. Same 16-step sequencer as the basses (accent, slide,
   octaves), wobble presets, pads on a low F, WAV export.
+- **BRAIN** (bass and drum screens): MORPH, MUTATE and CONTINUE for the bass lines, GHOST, FILL and THIN for the
+  drum grooves, all in plain Kotlin and fully offline (see Quick start). The `engine` tests cover them
+  (`PatternBrainTest`, `DrumGrooveTest`).
 - **Live sets and scenes**: two complete tracks are built in. **SET** (desktop strip) or
   **LIVE** (Android) loads one into the whole studio, replacing patterns A1 to A8 of every
   instrument, with its own tempo, kits and sounds:
@@ -366,7 +396,7 @@ Ready-to-install builds, committed to the repository (checksums in `SHA256SUMS`)
 |---|---|
 | Android 8.0+ (APK) | `VTLO-3O3-android.apk` |
 | Windows 10/11 x64 installer | `VTLO-3O3-Setup-windows-x64.exe` |
-| Linux, Debian/Ubuntu (`sudo apt install ./vtlo-3o3_1.4.0_amd64.deb`) | `vtlo-3o3_1.4.0_amd64.deb` |
+| Linux, Debian/Ubuntu (`sudo apt install ./vtlo-3o3_1.5.0_amd64.deb`) | `vtlo-3o3_1.5.0_amd64.deb` |
 | Linux, any distribution (unpack and run) | `VTLO-3O3-linux-x64.tar.gz` |
 | Browser version for Windows and Linux (launchers included) | `VTLO-303-web-windows-linux.zip` |
 

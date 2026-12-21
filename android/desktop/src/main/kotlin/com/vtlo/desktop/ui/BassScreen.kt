@@ -2,6 +2,7 @@ package com.vtlo.desktop.ui
 
 import com.vtlo.acid303.dsp.Param
 import com.vtlo.acid303.dsp.PatternBank
+import com.vtlo.acid303.dsp.PatternBrain
 import com.vtlo.acid303.dsp.Presets
 import com.vtlo.acid303.dsp.WavExporter
 import com.vtlo.acid303.dsp.WobbleVoice
@@ -177,6 +178,7 @@ class BassScreen(host: Host, private val number: Int = 1) : Screen(host) {
 
         add(PanelBox { "UTILITY" }, 802f, y3, 190f, h3)
         lateinit var presetPad: Pad
+        lateinit var brainPad: Pad
         val utils = listOf(
             Pad("PRESET") { presetMenu(presetPad) }.also { presetPad = it },
             Pad("RANDOM") { modify { if (vox) Presets.randomizeLead(bank, pattern) else if (wobble) Presets.randomizeWobble(bank, pattern) else Presets.randomize(bank, pattern) } },
@@ -186,6 +188,7 @@ class BassScreen(host: Host, private val number: Int = 1) : Screen(host) {
             Pad("PASTE") { clipboard?.let { c -> modify { restore(c) } } ?: host.toast("Nothing copied yet") },
             Pad("PANIC", hint = "Stop all sound (Esc)") { host.studio.engine.panic() },
             Pad("EXPORT", hint = "Export four loops of this pattern as WAV") { export() },
+            Pad("BRAIN", hint = "Evolve this line: MORPH, MUTATE, CONTINUE") { brainMenu(brainPad) }.also { brainPad = it },
         )
         utils.forEachIndexed { i, p -> add(p, 808f + (i % 3) * 60f, y3 + 26 + (i / 3) * ch, 60f, ch) }
     }
@@ -263,6 +266,27 @@ class BassScreen(host: Host, private val number: Int = 1) : Screen(host) {
         undo = snapshot()
         restore(u)
         refresh()
+    }
+
+    /** The pattern brain: evolves the selected line in place. UNDO brings the line back. */
+    private fun brainMenu(anchor: Pad) {
+        val next = (pattern / 8) * 8 + (pattern % 8 + 1) % 8
+        val toward = if (clipboard != null) "the copied pattern" else "pattern ${patternLabel(next)}"
+        val items = listOf("MORPH  ·  toward $toward", "MUTATE  ·  small changes", "MUTATE+  ·  wild", "CONTINUE  ·  answer steps 1 to 8")
+        host.popup(items, anchor.x, anchor.y + anchor.h) { i ->
+            when (i) {
+                0 -> {
+                    val target = clipboard ?: PatternBrain.snapshot(bank, next)
+                    modify {
+                        val left = PatternBrain.morph(bank, pattern, target)
+                        host.toast(if (left == 0) "MORPH: arrived" else "MORPH: $left steps to go, press again")
+                    }
+                }
+                1 -> modify { PatternBrain.mutate(bank, pattern, 0.3f) }
+                2 -> modify { PatternBrain.mutate(bank, pattern, 0.8f) }
+                else -> modify { if (!PatternBrain.continueLine(bank, pattern)) host.toast("Put a few notes in steps 1 to 8 first") }
+            }
+        }
     }
 
     private fun presetMenu(anchor: Pad) {

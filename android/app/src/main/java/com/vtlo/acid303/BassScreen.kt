@@ -19,6 +19,7 @@ import android.widget.TextView
 import com.vtlo.acid303.dsp.AcidEngine
 import com.vtlo.acid303.dsp.Param
 import com.vtlo.acid303.dsp.PatternBank
+import com.vtlo.acid303.dsp.PatternBrain
 import com.vtlo.acid303.dsp.Presets
 import com.vtlo.acid303.dsp.WavExporter
 import com.vtlo.acid303.dsp.WobbleVoice
@@ -466,6 +467,7 @@ class BassScreen(
             onTransportChanged(false)
         }.also { it.contentDescription = "Stop all sound" })
         grid.addView(pad("EXPORT") { startExport() }.also { it.contentDescription = "Export WAV" })
+        grid.addView(pad("BRAIN") { v -> showBrain(v) }.also { it.contentDescription = "Evolve this line: morph, mutate, continue" })
         return grid
     }
 
@@ -487,7 +489,7 @@ class BassScreen(
         panel.addView(spacer(8))
         panel.addView(createKeyboard(), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         panel.addView(spacer(8))
-        panel.addView(utilityGrid(intArrayOf(4, 8)))
+        panel.addView(utilityGrid(intArrayOf(3, 9)))
         return panel
     }
 
@@ -563,6 +565,32 @@ class BassScreen(
         undo = snapshot()
         restore(u)
         refreshAll()
+    }
+
+    /** The pattern brain: evolves the selected line in place. UNDO brings the line back. */
+    private fun showBrain(anchor: View) {
+        val next = (pattern / 8) * 8 + (pattern % 8 + 1) % 8
+        val toward = if (clipboard != null) "the copied pattern" else "pattern ${patternLabel(next)}"
+        val items = listOf("MORPH  ·  toward $toward", "MUTATE  ·  small changes", "MUTATE+  ·  wild", "CONTINUE  ·  answer steps 1 to 8")
+        PopupMenu(context, anchor).apply {
+            items.forEachIndexed { i, label -> menu.add(0, i, i, label) }
+            setOnMenuItemClickListener { item ->
+                when (item.itemId) {
+                    0 -> {
+                        val target = clipboard ?: PatternBrain.snapshot(bank, next)
+                        modifyPattern {
+                            val left = PatternBrain.morph(bank, pattern, target)
+                            host.toast(if (left == 0) "MORPH: arrived" else "MORPH: $left steps to go, press again")
+                        }
+                    }
+                    1 -> modifyPattern { PatternBrain.mutate(bank, pattern, 0.3f) }
+                    2 -> modifyPattern { PatternBrain.mutate(bank, pattern, 0.8f) }
+                    else -> modifyPattern { if (!PatternBrain.continueLine(bank, pattern)) host.toast("Put a few notes in steps 1 to 8 first") }
+                }
+                true
+            }
+            show()
+        }
     }
 
     private fun showPresets(anchor: View) {

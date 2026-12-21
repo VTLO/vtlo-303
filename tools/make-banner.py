@@ -49,6 +49,7 @@ add(f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" role="img"
   .draw {{ stroke-dasharray: 100; stroke-dashoffset: 100; animation: draw 6s ease-in-out infinite; }}
   .pulse {{ stroke: {RED}; stroke-dasharray: 22 78; animation: run 1.6s linear infinite; }}
   .step {{ fill: {DIM}; animation: step 1.92s steps(1, end) infinite; }}
+  .mem {{ fill: {INK}; opacity: .14; animation: mem 7.68s steps(1, end) infinite; }}
   .flick {{ animation: flick 5s steps(1, end) infinite; }}
   @keyframes spin {{ to {{ transform: rotate(360deg); }} }}
   @keyframes thump {{ 0% {{ transform: scale(1); }} 7% {{ transform: scale(.84); }} 38% {{ transform: scale(1); }} }}
@@ -60,6 +61,7 @@ add(f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" role="img"
   @keyframes draw {{ 0% {{ stroke-dashoffset: 100; }} 45%, 75% {{ stroke-dashoffset: 0; }} 100% {{ stroke-dashoffset: -100; }} }}
   @keyframes run {{ from {{ stroke-dashoffset: 100; }} to {{ stroke-dashoffset: 0; }} }}
   @keyframes step {{ 0% {{ fill: {RED}; }} 6.25%, 100% {{ fill: {DIM}; }} }}
+  @keyframes mem {{ 0% {{ opacity: .14; }} 40% {{ opacity: .85; }} 75% {{ opacity: .14; }} }}
   @keyframes flick {{ 0%, 100% {{ opacity: 1; }} 90% {{ opacity: .35; }} 92% {{ opacity: 1; }} 95% {{ opacity: .5; }} 96% {{ opacity: 1; }} }}
   @media (prefers-reduced-motion: reduce) {{ * {{ animation: none !important; }} }}
 </style>
@@ -233,6 +235,13 @@ total = steps * sw + (steps - 1) * sg
 sx = (W - total) / 2
 for i in range(steps):
     add(f'<rect class="step" x="{f(sx + i * (sw + sg))}" y="{H - 14}" width="{sw}" height="5" rx="1.5" style="animation-delay:{f(i * 0.12)}s"/>')
+
+# The brain: a second row of LEDs above the run row, a pattern that keeps evolving (morph, mutate) at its own pace.
+seed = 303
+for i in range(steps):
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff
+    delay = -(seed % 768) / 100        # each LED sits at its own point of the 7.68 s cycle
+    add(f'<rect class="mem" x="{f(sx + i * (sw + sg))}" y="{H - 25}" width="{sw}" height="4" rx="1.5" style="animation-delay:{f(delay)}s"/>')
 
 # Frame.
 add(f'<rect x="1.5" y="1.5" width="{W - 3}" height="{H - 3}" rx="9" fill="none" stroke="#3a3733" stroke-width="3"/>')

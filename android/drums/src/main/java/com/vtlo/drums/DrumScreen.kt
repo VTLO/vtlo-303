@@ -28,6 +28,7 @@ import com.vtlo.core.ui.StepRuler
 import com.vtlo.core.ui.TrackButton
 import com.vtlo.core.ui.dpi
 import com.vtlo.drums.dsp.DrumEngine
+import com.vtlo.drums.dsp.DrumGroove
 import com.vtlo.drums.dsp.DrumParam
 import com.vtlo.drums.dsp.DrumPresets
 import com.vtlo.drums.dsp.Kit
@@ -116,7 +117,7 @@ class DrumScreen(
             addView(patternGrid(intArrayOf(9), cellHeight = dpi(44)))
         }, weighted(8f, endMargin = 8))
         bottom.addView(panel("UTILITY").apply {
-            addView(utilityGrid(intArrayOf(8), cellHeight = dpi(44)))
+            addView(utilityGrid(intArrayOf(9), cellHeight = dpi(44)))
         }, weighted(10f))
         content.addView(bottom)
         return fit
@@ -134,7 +135,7 @@ class DrumScreen(
         content.addView(masterPanel(null))
         content.addView(panel("SEQUENCER").apply { addView(sequencerGrid(landscape = false)) })
         content.addView(panel("PATTERN").apply { addView(patternGrid(intArrayOf(3, 9))) })
-        content.addView(panel("UTILITY").apply { addView(utilityGrid(intArrayOf(4, 8))) })
+        content.addView(panel("UTILITY").apply { addView(utilityGrid(intArrayOf(3, 9))) })
         return scroll
     }
 
@@ -417,6 +418,7 @@ class DrumScreen(
             onTransportChanged(false)
         }.also { it.contentDescription = "Stop all sound" })
         grid.addView(pad("EXPORT") { startExport() }.also { it.contentDescription = "Export drums as WAV" })
+        grid.addView(pad("BRAIN") { v -> showBrain(v) }.also { it.contentDescription = "Groove variations: ghost, fill, thin" })
         return grid
     }
 
@@ -443,6 +445,25 @@ class DrumScreen(
         undo = bank.snapshot(pattern)
         bank.restore(pattern, u)
         refreshAll()
+    }
+
+    /** Groove variations around the kick and snare. UNDO brings the pattern back. */
+    private fun showBrain(anchor: View) {
+        val items = listOf("GHOST  ·  quiet hits between the hits", "FILL  ·  roll the last four steps", "THIN  ·  open the groove up")
+        PopupMenu(context, anchor).apply {
+            items.forEachIndexed { i, label -> menu.add(0, i, i, label) }
+            setOnMenuItemClickListener { item ->
+                modifyPattern {
+                    when (item.itemId) {
+                        0 -> DrumGroove.ghost(bank, pattern)
+                        1 -> DrumGroove.fill(bank, pattern)
+                        else -> DrumGroove.thin(bank, pattern)
+                    }
+                }
+                true
+            }
+            show()
+        }
     }
 
     private fun showPresets(anchor: View) {

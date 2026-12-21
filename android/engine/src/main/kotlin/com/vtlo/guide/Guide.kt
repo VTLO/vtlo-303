@@ -68,6 +68,13 @@ object Guide {
                 GuideArt.STEPS,
             ),
             GuidePage(
+                "BRAIN\u00A0: faire évoluer une ligne",
+                "BRAIN, sur chaque basse et chaque batterie, fait évoluer le motif en jouant, sans rien télécharger. " +
+                    "Basses\u00A0: MORPH glisse vers le motif copié, MUTATE change quelques pas, CONTINUE répond aux pas 1 à 8. " +
+                    "Batterie\u00A0: GHOST, FILL, THIN. UNDO ramène le motif d'avant.",
+                GuideArt.STEPS,
+            ),
+            GuidePage(
                 "Façonner le son",
                 if (touch) "Faites glisser un bouton vers le haut ou le bas pour le tourner. Touchez-le deux fois pour revenir à sa valeur de départ."
                 else "Glissez un bouton vers le haut ou le bas, ou utilisez la molette (MAJ pour un réglage fin). Double-cliquez pour le réinitialiser.",

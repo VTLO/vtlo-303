@@ -17,6 +17,7 @@
   .draw { stroke-dasharray: 100; stroke-dashoffset: 100; animation: draw 6s ease-in-out infinite; }
   .pulse { stroke: #ff3b2a; stroke-dasharray: 22 78; animation: run 1.6s linear infinite; }
   .step { fill: #3a3633; animation: step 1.92s steps(1, end) infinite; }
+  .mem { fill: #f4f1ea; opacity: .14; animation: mem 7.68s steps(1, end) infinite; }
   .flick { animation: flick 5s steps(1, end) infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   @keyframes thump { 0% { transform: scale(1); } 7% { transform: scale(.84); } 38% { transform: scale(1); } }
@@ -28,6 +29,7 @@
   @keyframes draw { 0% { stroke-dashoffset: 100; } 45%, 75% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -100; } }
   @keyframes run { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
   @keyframes step { 0% { fill: #ff3b2a; } 6.25%, 100% { fill: #3a3633; } }
+  @keyframes mem { 0% { opacity: .14; } 40% { opacity: .85; } 75% { opacity: .14; } }
   @keyframes flick { 0%, 100% { opacity: 1; } 90% { opacity: .35; } 92% { opacity: 1; } 95% { opacity: .5; } 96% { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 </style>
@@ -168,6 +170,22 @@
 <rect class="step" x="725" y="266" width="14" height="5" rx="1.5" style="animation-delay:1.6s"/>
 <rect class="step" x="749" y="266" width="14" height="5" rx="1.5" style="animation-delay:1.7s"/>
 <rect class="step" x="773" y="266" width="14" height="5" rx="1.5" style="animation-delay:1.8s"/>
+<rect class="mem" x="413" y="255" width="14" height="4" rx="1.5" style="animation-delay:-5.7s"/>
+<rect class="mem" x="437" y="255" width="14" height="4" rx="1.5" style="animation-delay:-4.5s"/>
+<rect class="mem" x="461" y="255" width="14" height="4" rx="1.5" style="animation-delay:-2.8s"/>
+<rect class="mem" x="485" y="255" width="14" height="4" rx="1.5" style="animation-delay:-3.3s"/>
+<rect class="mem" x="509" y="255" width="14" height="4" rx="1.5" style="animation-delay:-0.4s"/>
+<rect class="mem" x="533" y="255" width="14" height="4" rx="1.5" style="animation-delay:-3.2s"/>
+<rect class="mem" x="557" y="255" width="14" height="4" rx="1.5" style="animation-delay:-4.9s"/>
+<rect class="mem" x="581" y="255" width="14" height="4" rx="1.5" style="animation-delay:-3s"/>
+<rect class="mem" x="605" y="255" width="14" height="4" rx="1.5" style="animation-delay:-2.1s"/>
+<rect class="mem" x="629" y="255" width="14" height="4" rx="1.5" style="animation-delay:-6.4s"/>
+<rect class="mem" x="653" y="255" width="14" height="4" rx="1.5" style="animation-delay:-3.7s"/>
+<rect class="mem" x="677" y="255" width="14" height="4" rx="1.5" style="animation-delay:-1.9s"/>
+<rect class="mem" x="701" y="255" width="14" height="4" rx="1.5" style="animation-delay:-3.2s"/>
+<rect class="mem" x="725" y="255" width="14" height="4" rx="1.5" style="animation-delay:-1.2s"/>
+<rect class="mem" x="749" y="255" width="14" height="4" rx="1.5" style="animation-delay:-4.5s"/>
+<rect class="mem" x="773" y="255" width="14" height="4" rx="1.5" style="animation-delay:-0.3s"/>
 <rect x="1.5" y="1.5" width="1197" height="277" rx="9" fill="none" stroke="#3a3733" stroke-width="3"/>
 </g>
 </svg>

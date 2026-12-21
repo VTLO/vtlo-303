@@ -3,6 +3,7 @@ package com.vtlo.desktop.ui
 import com.vtlo.core.audio.WavWriter
 import com.vtlo.core.seq.StepPatternBank
 import com.vtlo.drums.dsp.DrumEngine
+import com.vtlo.drums.dsp.DrumGroove
 import com.vtlo.drums.dsp.DrumParam
 import com.vtlo.drums.dsp.DrumPresets
 import com.vtlo.drums.dsp.Kit
@@ -125,6 +126,7 @@ class DrumScreen(host: Host) : Screen(host) {
         }
         add(PanelBox { "UTILITY" }, 486f, y3, 506f, 78f)
         lateinit var presetPad: Pad
+        lateinit var brainPad: Pad
         val utils = listOf(
             Pad("PRESET") { presetMenu(presetPad) }.also { presetPad = it },
             Pad("RANDOM") { modify { DrumPresets.randomize(bank, pattern) } },
@@ -134,8 +136,9 @@ class DrumScreen(host: Host) : Screen(host) {
             Pad("PASTE") { clipboard?.let { c -> modify { bank.restore(pattern, c) } } ?: host.toast("Nothing copied yet") },
             Pad("PANIC", hint = "Stop all sound (Esc)") { host.studio.engine.panic() },
             Pad("EXPORT", hint = "Export four loops of this pattern as WAV") { export() },
+            Pad("BRAIN", hint = "Groove variations: GHOST, FILL, THIN") { brainMenu(brainPad) }.also { brainPad = it },
         )
-        utils.forEachIndexed { i, p -> add(p, 492f + i * 62f, y3 + 24, 62f, 48f) }
+        utils.forEachIndexed { i, p -> add(p, 492f + i * 55f, y3 + 24, 55f, 48f) }
     }
 
     fun selectLayer(i: Int) = setLayer(i)
@@ -186,6 +189,20 @@ class DrumScreen(host: Host) : Screen(host) {
         undo = bank.snapshot(pattern)
         bank.restore(pattern, u)
         refresh()
+    }
+
+    /** Groove variations around the kick and snare. UNDO brings the pattern back. */
+    private fun brainMenu(anchor: Pad) {
+        val items = listOf("GHOST  ·  quiet hits between the hits", "FILL  ·  roll the last four steps", "THIN  ·  open the groove up")
+        host.popup(items, anchor.x, anchor.y + anchor.h) { i ->
+            modify {
+                when (i) {
+                    0 -> DrumGroove.ghost(bank, pattern)
+                    1 -> DrumGroove.fill(bank, pattern)
+                    else -> DrumGroove.thin(bank, pattern)
+                }
+            }
+        }
     }
 
     private fun presetMenu(anchor: Pad) {
