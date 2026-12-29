@@ -1,5 +1,6 @@
 package com.vtlo.desktop.ui
 
+import com.vtlo.acid303.dsp.MotionLoop
 import com.vtlo.acid303.dsp.Param
 import com.vtlo.acid303.dsp.PatternBank
 import com.vtlo.acid303.dsp.PatternBrain
@@ -52,6 +53,9 @@ class BassScreen(host: Host, private val number: Int = 1) : Screen(host) {
     private var frameCount = 0
 
     private val knobs = HashMap<Param, Knob>()
+    private lateinit var motionPad: Pad
+    private lateinit var motionRec: Pad
+    private lateinit var motionSteps: Pad
     private val steps = ArrayList<NoteStep>()
     private val patternPads = ArrayList<Pad>()
     private lateinit var bankPad: Pad
@@ -71,6 +75,30 @@ class BassScreen(host: Host, private val number: Int = 1) : Screen(host) {
         add(TextBox({ if (vox) "VOICE TO SYNTH  ·  SING A PHRASE, GET THE MELODY" else if (wobble) "ROUND WAVES  ·  WOBBLE FILTER" else "COMPUTER CONTROLLED  ·  BASS LINE" + if (number > 1) " $number" else "" }, 10f, Colors.red), 16f, t + 32, 320f, 14f)
         add(BpmDisplay { Param.normToBpm(engine.get(Param.TEMPO)).roundToInt() }, 740f, t + 8, 90f, 40f)
         run = add(Pad("RUN", led = true, hint = "Start/stop all instruments (Space)") { host.toggleTransport() }, 840f, t + 6, 150f, 46f)
+
+        // Knob automation: record what the knobs do over a 4 or 8 step loop.
+        val motion = engine.motion
+        motionPad = add(Pad("MOTION", led = true, dark = false, hint = "Knob automation on or off: recorded knobs move on their own") {
+            motion.on = !motion.on
+            refreshMotion()
+        }, 350f, t + 6, 100f, 46f)
+        motionRec = add(Pad("REC", led = true, hint = "Record: hold and turn any knob while the loop goes round; press again to finish") {
+            if (motion.recording) motion.recording = false
+            else {
+                motion.on = true
+                motion.recording = true
+                if (!host.playing) host.toggleTransport()
+            }
+            refreshMotion()
+        }, 454f, t + 6, 96f, 46f)
+        motionSteps = add(Pad("4 STEPS", dark = false, hint = "Length of the knob loop: 4 or 8 steps") {
+            motion.steps = if (motion.steps == 4) 8 else 4
+            refreshMotion()
+        }, 554f, t + 6, 90f, 46f)
+        add(Pad("CLEAR", dark = false, hint = "Erase the recorded knob movements") {
+            motion.clear()
+            refreshMotion()
+        }, 648f, t + 6, 70f, 46f)
 
         // Voice
         val y1 = t + 60
@@ -194,7 +222,24 @@ class BassScreen(host: Host, private val number: Int = 1) : Screen(host) {
     }
 
     private fun knob(p: Param, label: String, format: (Float) -> String, detents: Int = 0) =
-        Knob(label, engine.defaultOf(p), format, { v -> engine.set(p, v) }, detents).also { knobs[p] = it }
+        Knob(label, engine.defaultOf(p), format, { v -> engine.set(p, v) }, detents).also {
+            it.onGrab = { held -> if (held) engine.touchKnob(p) else engine.releaseKnob(p) }
+            knobs[p] = it
+        }
+
+    /** The automation pads, and the recorded knobs moving with their lanes. */
+    private fun refreshMotion() {
+        val m = engine.motion
+        motionPad.active = m.on
+        motionRec.active = m.recording
+        motionRec.text = if (m.recording && host.playing && m.slot >= 0) "REC ${m.slot / MotionLoop.SLOTS + 1}/${m.steps}" else "REC"
+        motionSteps.text = "${m.steps} STEPS"
+        knobs.forEach { (p, k) ->
+            k.settle()
+            k.set(engine.shown(p))
+            k.marked = m.has(p)
+        }
+    }
 
     /** Steps a stepped parameter (one of [count] values) to its next value. */
     private fun cycle(p: Param, count: Int) {
@@ -302,6 +347,7 @@ class BassScreen(host: Host, private val number: Int = 1) : Screen(host) {
 
     private fun export() {
         val params = Param.entries.associateWith { engine.get(it) }
+        val motion = MotionLoop().apply { copyFrom(engine.motion) }
         val steps = snapshot()
         host.saveWav((if (vox) "vtlo-voxsynth" else if (wobble) "vtlo-wobble" else "vtlo-303${if (number > 1) "-$number" else ""}") + "-pattern-${patternLabel(pattern)}.wav") { out ->
             WavExporter.export(out, loops = 4, patternLength = steps[0], wobble = wobble) { e ->
@@ -309,6 +355,7 @@ class BassScreen(host: Host, private val number: Int = 1) : Screen(host) {
                 e.bank.setLength(0, steps[0])
                 for (i in 0 until PatternBank.STEPS) e.bank.setStep(0, i, steps[i + 1])
                 e.selectedPattern = 0
+                e.motion.copyFrom(motion)
             }
         }
     }
@@ -316,7 +363,7 @@ class BassScreen(host: Host, private val number: Int = 1) : Screen(host) {
     // ─── Refresh ─────────────────────────────────────────────
 
     override fun refresh() {
-        Param.entries.forEach { p -> knobs[p]?.set(engine.get(p)) }
+        refreshMotion()
         if (wobble) {
             val shape = (engine.get(Param.SHAPE) * (WobbleVoice.SHAPES.size - 1)).roundToInt()
             wave.text = WobbleVoice.SHAPES[shape]
@@ -363,6 +410,7 @@ class BassScreen(host: Host, private val number: Int = 1) : Screen(host) {
     }
 
     override fun onFrame(playing: Boolean) {
+        refreshMotion()
         session?.let { sn ->
             sn.tick()
             voxRec?.let { it.active = sn.busy; it.text = if (sn.busy) "STOP" else "REC VOICE" }

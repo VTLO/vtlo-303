@@ -35,6 +35,10 @@ class LiveSet(
         e.fx.effects.forEach { it.on = false }
         e.fx.effect(com.vtlo.fx.FxId.BEAT_REPEAT).apply { set(0, 0.75f); set(2, 0f) } // a 1/16 stutter that holds until released
         e.parts.forEach { it.on = true }
+        // Recorded loops are kept, but switched off so the set is heard as written.
+        listOf(e.bass, e.bass2, e.wobble, e.vox).forEach { it.motion.on = false }
+        e.drums.loopOn = false
+        e.drums2.loopOn = false
         build(e)
         e.bass.set(Param.TEMPO, Param.bpmToNorm(bpm.toFloat()))
         e.selectScene(0)

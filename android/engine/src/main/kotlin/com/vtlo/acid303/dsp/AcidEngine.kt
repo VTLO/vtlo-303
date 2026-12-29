@@ -85,6 +85,21 @@ class AcidEngine(val sampleRate: Int, wobble: Boolean = false, val vox: Boolean 
     val wobble: Boolean = wobble || vox
     val bank = PatternBank()
 
+    /** Recorded knob movements, looping over 4 or 8 steps. */
+    val motion = MotionLoop()
+
+    /** A knob is being held: lets [motion] record it (or be overridden), starting from the value it shows now. */
+    fun touchKnob(p: Param) {
+        val v = shown(p)
+        motion.touch(p, v)
+        set(p, v)
+    }
+
+    fun releaseKnob(p: Param) = motion.release(p)
+
+    /** Where the knob stands as heard: the automation while it plays, otherwise the knob itself. */
+    fun shown(p: Param): Float = motion.current(p) ?: get(p)
+
     /**
      * How many patterns play in a row (A1, A2, ... each of its own length) before the loop starts over: 1 for
      * an ordinary pattern, the number of bars for a melody taken from a voice (see com.vtlo.vox).
@@ -144,6 +159,8 @@ class AcidEngine(val sampleRate: Int, wobble: Boolean = false, val vox: Boolean 
     private var prevGate = false
     private var prevSlide = false
     private var chainRunning = false
+    private var motionStep = -1 // steps since play, for the automation loop
+    private var stepLength = 1.0
 
     init {
         Param.entries.forEach { smooth[it.ordinal] = defaultOf(it).toDouble() }
@@ -183,16 +200,21 @@ class AcidEngine(val sampleRate: Int, wobble: Boolean = false, val vox: Boolean 
                     prevSlide = false
                     playingPattern = selectedPattern
                     chainRunning = false
+                    motionStep = -1
                     wobbleVoice?.resetLfo()
                     isPlaying = true
                 }
                 CMD_STOP -> {
+                    motion.recording = false
+                    motion.slot = -1
                     isPlaying = false
                     currentStep = -1
                     voice.noteOff()
                     releasePadVoice()
                 }
                 CMD_PANIC -> {
+                    motion.recording = false
+                    motion.slot = -1
                     isPlaying = false
                     currentStep = -1
                     voice.reset()
@@ -230,16 +252,49 @@ class AcidEngine(val sampleRate: Int, wobble: Boolean = false, val vox: Boolean 
         val delaySeconds = 3.0 * 60.0 / bpm / 4.0 // dotted eighth
         val waveform = get(Param.WAVEFORM).toDouble()
         voice.waveform = if (waveform >= 0.5) 1.0 else 0.0
-        val lfoInc = WobbleVoice.RATE_CYCLES[Math.round(get(Param.WOB_RATE) * (WobbleVoice.RATE_CYCLES.size - 1))] * bpm / 60.0 / fs
+        fun lfoStep(rate: Float) = WobbleVoice.RATE_CYCLES[Math.round(rate * (WobbleVoice.RATE_CYCLES.size - 1))] * bpm / 60.0 / fs
+        var lfoInc = lfoStep(get(Param.WOB_RATE))
         val lfoShape = Math.round(get(Param.WOB_SHAPE) * (WobbleVoice.LFO_SHAPES.size - 1))
 
         var o = 0
         for (n in 0 until frames) {
+            if (isPlaying) {
+                if (samplesToNextStep <= 0.0) {
+                    advanceStep(stepSamples)
+                    val swung = if (stepIndex % 2 == 0) 1.0 + swing else 1.0 - swing
+                    samplesToNextStep += stepSamples * swung
+                    stepLength = stepSamples * swung
+                    if (gateOffIn >= 0.0) gateOffIn = stepSamples * swung * GATE_FRACTION
+                }
+                if (gateOffIn >= 0.0) {
+                    if (gateOffIn <= 0.0) {
+                        voice.noteOff()
+                        gateOffIn = -1.0
+                    } else {
+                        gateOffIn -= 1.0
+                    }
+                }
+            }
+
+            // Where the automation loop is: the step since play plus how far into it.
+            var at = -1.0
+            if (isPlaying && motion.on) {
+                val into = (1.0 - samplesToNextStep / stepLength).coerceIn(0.0, 0.999999)
+                at = (motionStep % motion.steps + into) * MotionLoop.SLOTS
+                motion.slot = at.toInt()
+            }
+
             // Parameter smoothing (one-pole, ~8 ms).
             for (i in smooth.indices) {
-                val t = Float.fromBits(params.get(i)).toDouble()
+                var knob = Float.fromBits(params.get(i))
+                if (at >= 0.0) {
+                    knob = motion.value(i, at, knob)
+                    if (i == Param.WOB_RATE.ordinal) lfoInc = lfoStep(knob)
+                }
+                val t = knob.toDouble()
                 smooth[i] = t + smoothCoeff * (smooth[i] - t)
             }
+            if (isPlaying) samplesToNextStep -= 1.0
             voice.cutoff = smooth[Param.CUTOFF.ordinal]
             voice.resonance = smooth[Param.RESONANCE.ordinal]
             voice.envMod = smooth[Param.ENV_MOD.ordinal]
@@ -271,24 +326,6 @@ class AcidEngine(val sampleRate: Int, wobble: Boolean = false, val vox: Boolean 
                 if (padReleaseLeft > 0 && --padReleaseLeft == 0) padLive = false
             }
 
-            if (isPlaying) {
-                if (samplesToNextStep <= 0.0) {
-                    advanceStep(stepSamples)
-                    val swung = if (stepIndex % 2 == 0) 1.0 + swing else 1.0 - swing
-                    samplesToNextStep += stepSamples * swung
-                    if (gateOffIn >= 0.0) gateOffIn = stepSamples * swung * GATE_FRACTION
-                }
-                if (gateOffIn >= 0.0) {
-                    if (gateOffIn <= 0.0) {
-                        voice.noteOff()
-                        gateOffIn = -1.0
-                    } else {
-                        gateOffIn -= 1.0
-                    }
-                }
-                samplesToNextStep -= 1.0
-            }
-
             var x = voice.render()
             if (padLive) x += padVoice.render()
             x = drive.process(x, smooth[Param.DRIVE.ordinal])
@@ -315,6 +352,7 @@ class AcidEngine(val sampleRate: Int, wobble: Boolean = false, val vox: Boolean 
     /** Moves to the next step and fires it. */
     private fun advanceStep(stepSamples: Double) {
         stepIndex++
+        motionStep++
         if (stepIndex >= bank.length(playingPattern)) stepIndex = 0
         if (stepIndex == 0) {
             // A chain of patterns (a melody from a voice) moves on to the next one; otherwise the selected pattern plays.

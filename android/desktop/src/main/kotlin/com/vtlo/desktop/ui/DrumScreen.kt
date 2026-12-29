@@ -4,6 +4,7 @@ import com.vtlo.core.audio.WavWriter
 import com.vtlo.core.seq.StepPatternBank
 import com.vtlo.drums.dsp.DrumEngine
 import com.vtlo.drums.dsp.DrumGroove
+import com.vtlo.drums.dsp.DrumLoop
 import com.vtlo.drums.dsp.DrumParam
 import com.vtlo.drums.dsp.DrumPresets
 import com.vtlo.drums.dsp.Kit
@@ -42,6 +43,10 @@ class DrumScreen(host: Host) : Screen(host) {
     private val master = HashMap<DrumParam, Knob>()
     private val trackKnobs = HashMap<TrackParam, Knob>()
     private lateinit var lengthKnob: Knob
+    private lateinit var loopPad: Pad
+    private lateinit var loopRec: Pad
+    private lateinit var loopLength: Pad
+    private val takeSteps = intArrayOf(DrumLoop.LENGTHS[1], DrumLoop.LENGTHS[1])
     private val mutes = ArrayList<Pad>()
     private val names = ArrayList<TrackPad>()
     private val cells = Array(Kit.TRACKS) { ArrayList<GridStep>() }
@@ -60,6 +65,29 @@ class DrumScreen(host: Host) : Screen(host) {
         kitAll = add(Dropdown("ALL TRACKS", { val k0 = engine.kit(0); if ((1 until Kit.TRACKS).all { engine.kit(it) == k0 }) k0.title else "Mixed kits" }, "Put one kit on all eight tracks") { openKits(it, all = true) }, 480f, t + 6, 120f, 46f)
         add(BpmDisplay { DrumParam.normToBpm(engine.get(DrumParam.TEMPO)).roundToInt() }, 744f, t + 8, 90f, 40f)
         run = add(Pad("RUN", led = true, hint = "Start/stop all instruments (Space)") { host.toggleTransport() }, 842f, t + 6, 150f, 46f)
+
+        // The layer's loop slot: record what it plays, then keep it running under new beats.
+        loopPad = add(Pad("LOOP", led = true, dark = false, hint = "Play this layer's recorded loop beside the pattern") {
+            if (engine.loop == null) host.toast("Nothing recorded yet: press REC")
+            else engine.loopOn = !engine.loopOn
+            refreshLoop()
+        }, 606f, t + 6, 65f, 22f)
+        loopRec = add(Pad("REC", led = true, hint = "Record what this layer plays (pattern, pads and loop) for one loop") {
+            if (engine.loopRecording > 0) engine.cancelLoopRecording()
+            else {
+                engine.recordLoop(takeSteps[layer])
+                if (!host.playing) host.toggleTransport()
+            }
+            refreshLoop()
+        }, 673f, t + 6, 65f, 22f)
+        loopLength = add(Pad("8 STEPS", dark = false, hint = "Length of the next take: 4 or 8 steps") {
+            takeSteps[layer] = if (takeSteps[layer] == 4) 8 else 4
+            refreshLoop()
+        }, 606f, t + 30, 65f, 22f)
+        add(Pad("CLEAR", dark = false, hint = "Erase this layer's loop") {
+            engine.clearLoop()
+            refreshLoop()
+        }, 673f, t + 30, 65f, 22f)
 
         val y1 = t + 60
         add(PanelBox { "TRACK · ${engine.sampleName(selectedTrack)} · ${engine.kit(selectedTrack).label}" }, 8f, y1, 396f, 140f)
@@ -223,6 +251,8 @@ class DrumScreen(host: Host) : Screen(host) {
         val sounds = Array(Kit.TRACKS) { engine.kit(it) to engine.sample(it) }
         val muted = BooleanArray(Kit.TRACKS) { engine.isMuted(it) }
         val rows = bank.snapshot(pattern)
+        val loop = engine.loop
+        val loopOn = engine.loopOn
         val studio = host.studio
         host.saveWav("vtlo-drums-${"ab"[layer]}-pattern-${patternLabel(pattern)}.wav") { out ->
             val rate = 48000
@@ -233,6 +263,8 @@ class DrumScreen(host: Host) : Screen(host) {
                 e.setSound(tr, sounds[tr].first, sounds[tr].second); e.setMuted(tr, muted[tr])
             }
             e.bank.restore(0, rows)
+            e.loop = loop
+            e.loopOn = loopOn
             val step = 60.0 / DrumParam.normToBpm(e.get(DrumParam.TEMPO)) / 4.0
             WavWriter.render(out, e, rate, (4 * rows[0] * step * rate).toInt(), rate * 2)
         }
@@ -247,6 +279,19 @@ class DrumScreen(host: Host) : Screen(host) {
         run.active = host.playing
         run.text = if (host.playing) "STOP" else "RUN"
         refreshTracks()
+        refreshLoop()
+    }
+
+    private fun refreshLoop() {
+        val at = engine.loopStep
+        val l = engine.loop
+        loopPad.active = engine.loopOn
+        loopPad.text = if (engine.loopOn && l != null && host.playing && at >= 0) "LOOP ${at + 1}/${l.steps}" else "LOOP"
+        val wanted = engine.loopRecording
+        val step = engine.loopRecordStep
+        loopRec.active = wanted > 0
+        loopRec.text = if (wanted == 0) "REC" else if (step < 0) "WAIT" else "REC ${step + 1}/$wanted"
+        loopLength.text = "${takeSteps[layer]} STEPS"
     }
 
     private fun refreshTracks() {
@@ -272,6 +317,7 @@ class DrumScreen(host: Host) : Screen(host) {
     }
 
     override fun onFrame(playing: Boolean) {
+        refreshLoop()
         val step = if (playing && engine.playingPattern == pattern) engine.currentStep else -1
         if (step != lastStep) {
             lastStep = step

@@ -217,6 +217,20 @@ class Knob(
     private var lastY = 0f
     private var accum = 0f
 
+    /** Told when the knob is taken (true) and let go (false): knob automation records in between. */
+    var onGrab: ((Boolean) -> Unit)? = null
+    /** A dot by the knob: it has a recorded lane. */
+    var marked = false
+    private var wheeledAt = 0L
+
+    /** The scroll wheel has no release: the knob is let go once it has rested a moment. */
+    fun settle() {
+        if (wheeledAt != 0L && System.currentTimeMillis() - wheeledAt > 300) {
+            wheeledAt = 0L
+            onGrab?.invoke(false)
+        }
+    }
+
     override val tooltip get() = "$label: ${format(value)} — drag or scroll, double-click to reset"
 
     fun set(v: Float, fromUser: Boolean = false) {
@@ -247,15 +261,19 @@ class Knob(
         g.stroke = BasicStroke(2.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
         g.color = if (dragging) (if (light) Colors.liveDown else Colors.accent) else (if (light) Colors.lightInk else Colors.pointer)
         g.draw(Line2D.Double(cx + cos(a) * r * 0.2, cy - sin(a) * r * 0.2, cx + cos(a) * r * 0.82, cy - sin(a) * r * 0.82))
+        if (marked) g.dot(cx + ar, cy - ar, 3f, Colors.red)
         val txt = format(value)
         g.textCentered(txt, cx, y + h - 4f, g.fit(txt, 11f, w - 2f, false), if (dragging) (if (light) Color(0xA85A00) else Colors.accent) else (if (light) Colors.lightInk else Colors.ink))
     }
 
     override fun press(p: Press): Boolean {
         if (p.clicks >= 2) {
+            onGrab?.invoke(true)
             set(default, true)
+            onGrab?.invoke(false)
             return false
         }
+        onGrab?.invoke(true)
         dragging = true
         lastY = p.y
         accum = 0f
@@ -277,9 +295,12 @@ class Knob(
 
     override fun release(px: Float, py: Float) {
         dragging = false
+        onGrab?.invoke(false)
     }
 
     override fun wheel(steps: Int) {
+        if (wheeledAt == 0L) onGrab?.invoke(true)
+        wheeledAt = System.currentTimeMillis()
         val step = if (detents > 1) 1f / (detents - 1) else 0.02f
         set(value - steps * step, true)
     }

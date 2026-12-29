@@ -29,6 +29,7 @@ import com.vtlo.core.ui.TrackButton
 import com.vtlo.core.ui.dpi
 import com.vtlo.drums.dsp.DrumEngine
 import com.vtlo.drums.dsp.DrumGroove
+import com.vtlo.drums.dsp.DrumLoop
 import com.vtlo.drums.dsp.DrumParam
 import com.vtlo.drums.dsp.DrumPresets
 import com.vtlo.drums.dsp.Kit
@@ -79,6 +80,10 @@ class DrumScreen(
     private lateinit var bpmText: TextView
     private lateinit var trackTitle: TextView
     private var ruler: StepRuler? = null
+    private lateinit var loopButton: PadButton
+    private lateinit var loopRec: PadButton
+    private lateinit var loopLength: PadButton
+    private var takeSteps = DrumLoop.LENGTHS[1]
 
     private var lastStep = -2
     private var blinkPhase = false
@@ -104,6 +109,7 @@ class DrumScreen(
         }
         fit.addView(content)
         content.addView(header(landscape = true))
+        content.addView(loopBar())
 
         val top = row()
         top.addView(trackPanel(intArrayOf(5)), weighted(5f, endMargin = 8))
@@ -131,6 +137,7 @@ class DrumScreen(
         }
         scroll.addView(content, ViewGroup.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         content.addView(header(landscape = false))
+        content.addView(loopBar())
         content.addView(trackPanel(null))
         content.addView(masterPanel(null))
         content.addView(panel("SEQUENCER").apply { addView(sequencerGrid(landscape = false)) })
@@ -214,6 +221,57 @@ class DrumScreen(
             addView(top)
             addView(kits)
         }
+    }
+
+    /** The layer's loop slot: record what it plays, then keep it running under new beats. */
+    private fun loopBar(): View {
+        loopButton = PadButton(context, "LOOP", hasLed = true, dark = false).apply {
+            contentDescription = "Play the recorded drum loop"
+            setOnClickListener {
+                if (engine.loop == null) host.toast("Nothing recorded yet: press REC LOOP")
+                else engine.loopOn = !engine.loopOn
+                refreshLoop()
+            }
+        }
+        loopRec = PadButton(context, "REC LOOP", hasLed = true).apply {
+            contentDescription = "Record what this layer plays for one loop"
+            setOnClickListener {
+                if (engine.loopRecording > 0) engine.cancelLoopRecording()
+                else {
+                    engine.recordLoop(takeSteps)
+                    if (!host.transport.playing) host.toggleTransport()
+                }
+                refreshLoop()
+            }
+        }
+        loopLength = PadButton(context, "8 STEPS", dark = false).apply {
+            setOnClickListener { takeSteps = if (takeSteps == 4) 8 else 4; refreshLoop() }
+        }
+        val clear = PadButton(context, "CLEAR LOOP", dark = false).apply {
+            setOnClickListener { engine.clearLoop(); refreshLoop() }
+        }
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dpi(6), 0, dpi(6), dpi(6))
+            for (v in listOf(loopButton, loopRec, loopLength, clear)) {
+                addView(v, LinearLayout.LayoutParams(0, dpi(40), 1f).apply { marginEnd = dpi(6) })
+            }
+        }
+    }
+
+    private fun refreshLoop() {
+        val at = engine.loopStep
+        val l = engine.loop
+        loopButton.active = engine.loopOn
+        val play = if (engine.loopOn && l != null && host.transport.playing && at >= 0) "LOOP ${at + 1}/${l.steps}" else "LOOP"
+        if (loopButton.text != play) loopButton.setLabel(play)
+        val wanted = engine.loopRecording
+        val step = engine.loopRecordStep
+        loopRec.active = wanted > 0
+        val rec = if (wanted == 0) "REC LOOP" else if (step < 0) "WAIT" else "REC ${step + 1}/$wanted"
+        if (loopRec.text != rec) loopRec.setLabel(rec)
+        val length = "$takeSteps STEPS"
+        if (loopLength.text != length) loopLength.setLabel(length)
     }
 
     private fun panel(title: String): LinearLayout = com.vtlo.core.ui.devicePanel(context, title, 8)
@@ -490,6 +548,8 @@ class DrumScreen(
         val sounds = Array(Kit.TRACKS) { live.kit(it) to live.sample(it) }
         val mutes = BooleanArray(Kit.TRACKS) { live.isMuted(it) }
         val rows = bank.snapshot(pattern)
+        val loop = live.loop
+        val loopOn = live.loopOn
         host.requestExport("vtlo-drums-${"ab"[number - 1]}-pattern-${patternLabel(pattern)}.wav") { out ->
             val e = DrumEngine(EXPORT_RATE, samplesFor(EXPORT_RATE))
             params.forEach { (p, v) -> e.set(p, v) }
@@ -499,6 +559,8 @@ class DrumScreen(
                 e.setMuted(t, mutes[t])
             }
             e.bank.restore(0, rows)
+            e.loop = loop
+            e.loopOn = loopOn
             e.selectedPattern = 0
             val stepSeconds = 60.0 / DrumParam.normToBpm(e.get(DrumParam.TEMPO)) / 4.0
             val playFrames = (EXPORT_LOOPS * rows[0] * stepSeconds * EXPORT_RATE).toInt()
@@ -513,6 +575,7 @@ class DrumScreen(
         refreshBpm()
         refreshPatterns()
         refreshTracks()
+        refreshLoop()
         onTransportChanged(host.transport.playing)
     }
 
@@ -585,6 +648,7 @@ class DrumScreen(
     }
 
     override fun onFrame(playing: Boolean) {
+        refreshLoop()
         val step = if (playing && engine.playingPattern == pattern) engine.currentStep else -1
         if (step != lastStep) {
             for (t in 0 until Kit.TRACKS) {

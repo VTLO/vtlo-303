@@ -116,6 +116,9 @@ class GuideVideo(private val window: StudioWindow, private val studio: Studio, p
 
     private fun pad(text: String, nth: Int = 0): Widget? = window.scriptWidgets().filterIsInstance<Pad>().filter { it.text == text }.getOrNull(nth)
 
+    /** A pad of the page header, where the loop controls live (the deck and the pattern row reuse some names). */
+    private fun header(text: String): Widget? = window.scriptWidgets().filterIsInstance<Pad>().firstOrNull { it.text == text && it.y < 200f }
+
     private fun knob(index: Int): Widget? = window.scriptWidgets().filterIsInstance<Knob>().getOrNull(index)
 
     private fun knobLabelled(label: String): Widget? = window.scriptWidgets().filterIsInstance<Knob>().firstOrNull { it.label == label }
@@ -412,11 +415,29 @@ class GuideVideo(private val window: StudioWindow, private val studio: Studio, p
         at(96.0) { GuideMusic.tribal(studio); showPage("DRUMS 2") }
         click(97.2) { tab("SAMPLER") }
         at(97.6) { GuideMusic.shimmer(studio); showPage("SAMPLER") }
-        caption(99.0, "EXPORT renders any loop to WAV. Windows, Linux, Android and web")
+        // ── 8. Loops: knob automation, then a drum take in its own slot ──
+        caption(99.4, "MOTION records your knob moves as a loop of 4 or 8 steps")
+        click(100.0) { tab("BASS 2") }
+        click(101.4) { pad("MOTION") }
+        click(102.6) { header("4 STEPS") } // 8 steps
+        caption(103.6, "Press REC, then hold a knob and turn it while the loop goes round")
+        click(104.4) { header("REC") }
+        turn(105.4, 2.4, -55f, "CUT OFF")
+        turn(108.6, 2.0, 55f, "CUT OFF")
+        click(111.4) { header("REC") }
+        caption(112.0, "Hands off: the knob keeps moving on its own (red dot)")
+        caption(115.6, "DRUMS: REC in the header captures what the layer plays")
+        click(116.2) { tab("DRUMS 1") }
+        click(117.8) { header("REC") }
+        caption(121.4, "The take has its own slot: clear the pattern, the loop keeps playing")
+        click(122.6) { window.scriptWidgets().filterIsInstance<Pad>().firstOrNull { it.text == "CLEAR" && it.y > 200f } }
+        caption(125.0, "Build a new beat on top of it")
+        for ((k, step) in intArrayOf(3, 7, 10, 15).withIndex()) click(125.8 + k * 0.7, lead = 0.4) { gridStep(1, step) }
+        caption(129.6, "EXPORT renders any loop to WAV. Windows, Linux, Android and web")
     }
 
-    private var endAt = 104.0
-    private var totalSeconds = 106.5
+    private var endAt = 134.0
+    private var totalSeconds = 136.5
 
     /** Full-screen cards: title, part cards (drawn over the app, fading in and out). */
     private class Card(val from: Double, val to: Double, val title: String, val sub: String, val line: String)
@@ -463,8 +484,8 @@ class GuideVideo(private val window: StudioWindow, private val studio: Studio, p
         }
     }
 
-    private fun step(k: Int): BufferedImage {
-        now = k.toDouble() / fps
+    private fun step(frame: Int): BufferedImage {
+        now = frame.toDouble() / fps
         while (next < events.size && events[next].t <= now) events[next++].run()
         // The transport starts inside an event of this frame, so this frame's audio chunk begins beat 0.
         if (window.playing && !wasPlaying) playStart = now

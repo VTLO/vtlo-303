@@ -90,11 +90,20 @@ reproduced here only to document how the original works.
 ## Quick start
 
 1. **Install** from [`downloads/`](downloads/): the APK on Android 8.0+, `VTLO-3O3-Setup-windows-x64.exe` on Windows 10/11 (the Linux packages and the browser zip are there too). Nothing else to install, nothing to sign in to.
-2. **Open the app.** The short guide shows itself the first time (eleven pages, in French; the **?** button in the top bar replays it).
+2. **Open the app.** The short guide shows itself the first time (twelve pages, in French; the **?** button in the top bar replays it).
 3. **Press RUN** (Space on the computer). Everything starts on one transport. Load a **LIVE** / **SET** to hear a full track at once.
 4. **Put notes in a bass line**: tap a step, pick its note on the keyboard, add ACCENT or SLIDE. Or press RANDOM or PRESET.
 5. **Evolve it with BRAIN** (see below) while it plays, and bring the line back with UNDO.
-6. **Save** the project (`.vtlo`) or **EXPORT** a loop as WAV.
+6. **Record loops**: knob movements on the synths, drum takes on DRUMS (see below).
+7. **Save** the project (`.vtlo`) or **EXPORT** a loop as WAV.
+
+### Loops: knob automation and drum takes
+
+**Knob automation** (BASS 1, BASS 2, WOBBLE, VOXSYNTH). The **MOTION** switch turns the recorded movements on or off. **REC** starts the transport if needed and a loop of **4 or 8 steps**: hold and turn any knob and what you do is written into the loop, knob by knob, while the others keep playing. Press REC again to finish. A recorded knob shows a red dot and moves on its own; holding it overrides its lane. **CLEAR** erases the movements. Tempo and swing are shared by the whole studio and are not recorded.
+
+**Drum loops** (DRUMS, one slot per layer). **REC** (**REC LOOP** on Android) records what the layer plays, pattern, pads and the loop already running, for 4 or 8 steps from the next loop boundary. The take then plays in the **LOOP** slot beside the sequencer, so you can clear the pattern, change kit and build a new beat over it. The loop keeps the sounds it was recorded with and follows the tempo. Recording again while LOOP is on stacks the new hits on the old ones.
+
+Both are saved in the project and included in that page's WAV export. Loading a live set switches them off without erasing them.
 
 ### BRAIN: evolving a line while it plays
 
@@ -396,7 +405,7 @@ Ready-to-install builds, committed to the repository (checksums in `SHA256SUMS`)
 |---|---|
 | Android 8.0+ (APK) | `VTLO-3O3-android.apk` |
 | Windows 10/11 x64 installer | `VTLO-3O3-Setup-windows-x64.exe` |
-| Linux, Debian/Ubuntu (`sudo apt install ./vtlo-3o3_1.5.0_amd64.deb`) | `vtlo-3o3_1.5.0_amd64.deb` |
+| Linux, Debian/Ubuntu (`sudo apt install ./vtlo-3o3_1.6.0_amd64.deb`) | `vtlo-3o3_1.6.0_amd64.deb` |
 | Linux, any distribution (unpack and run) | `VTLO-3O3-linux-x64.tar.gz` |
 | Browser version for Windows and Linux (launchers included) | `VTLO-303-web-windows-linux.zip` |
 

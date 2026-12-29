@@ -38,6 +38,20 @@ class KnobView(
         private set
 
     private var dragging = false
+
+    /** Told when the knob is taken (true) and let go (false): knob automation records in between. */
+    var onGrab: ((Boolean) -> Unit)? = null
+    /** True while a finger is on the knob. */
+    val held: Boolean get() = dragging
+    /** A dot by the knob: it has a recorded lane. */
+    var marked = false
+        set(v) {
+            if (field != v) {
+                field = v
+                invalidate()
+            }
+        }
+    private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Palette.red }
     private var accum = 0f
     private var lastX = 0f
     private var lastY = 0f
@@ -119,6 +133,7 @@ class KnobView(
         canvas.drawArc(arcRect, start, sweep, false, trackPaint)
         canvas.drawArc(arcRect, start, sweep * value, false, arcPaint)
 
+        if (marked) canvas.drawCircle(cx + r * 1.18f, cy - r * 1.18f, dp(3f), markPaint)
         canvas.drawCircle(cx, cy, r, bodyPaint)
         canvas.drawCircle(cx, cy, r - dp(1.5f), rimPaint)
         val a = Math.toRadians((start + sweep * value).toDouble())
@@ -135,6 +150,7 @@ class KnobView(
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) onGrab?.invoke(true) // before a double tap resets the knob
         gestures.onTouchEvent(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -164,6 +180,7 @@ class KnobView(
                 parent?.requestDisallowInterceptTouchEvent(false)
                 dragging = false
                 accum = 0f
+                onGrab?.invoke(false)
                 invalidate()
             }
         }
@@ -184,6 +201,15 @@ class KnobView(
 
     override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean {
         val step = if (detents > 1) 1f / (detents - 1) else 0.05f
+        onGrab?.invoke(true)
+        try {
+            return adjust(action, arguments, step)
+        } finally {
+            onGrab?.invoke(false)
+        }
+    }
+
+    private fun adjust(action: Int, arguments: Bundle?, step: Float): Boolean {
         when (action) {
             AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> setValue(value + step, true)
             AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> setValue(value - step, true)

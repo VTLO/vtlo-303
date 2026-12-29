@@ -112,7 +112,53 @@ class DrumEngine(val sampleRate: Int, private val samples: SampleBank) : Sequenc
     @Volatile var playingPattern = 0
         private set
 
+    // ─── Drum loop ───────────────────────────────────────────
+
+    /** The recorded loop, which plays beside the sequencer whatever pattern, kit or mute is selected. */
+    @Volatile var loop: DrumLoop? = null
+
+    /** Whether the recorded [loop] is heard. */
+    @Volatile var loopOn = false
+
+    /** Length in steps of the take waiting to start or running, 0 when none. */
+    @Volatile var loopRecording = 0
+        private set
+
+    /** The step of the take being recorded (0-based), -1 while waiting for the next loop boundary. */
+    @Volatile var loopRecordStep = -1
+        private set
+
+    /** The step of [loop] under the playhead, -1 when it is not playing. */
+    @Volatile var loopStep = -1
+        private set
+
+    /**
+     * Records everything this machine plays (pattern, pads, and the loop itself when it is on) for [steps]
+     * steps, from the next multiple of [steps] since play. The take then replaces [loop] and starts playing.
+     */
+    fun recordLoop(steps: Int) {
+        loopRecording = steps.coerceIn(1, DrumLoop.MAX_STEPS)
+    }
+
+    fun cancelLoopRecording() {
+        loopRecording = 0
+    }
+
+    fun clearLoop() {
+        cancelLoopRecording()
+        loop = null
+        loopOn = false
+    }
+
+    private var tick = -1 // steps since play
+    private var takeStart = -1 // the tick the running take began on, -1 when none
+    private var takeLength = 0
+    private val take = arrayOfNulls<DrumHit>(DrumLoop.MAX_STEPS * Kit.TRACKS)
+    private val early = arrayOfNulls<DrumHit>(Kit.TRACKS) // taps just ahead of the take's first step
+    private var earlyTick = -1
+
     private val fs = sampleRate.toDouble()
+    private val loopVoices = Array(Kit.TRACKS * 2) { Voice() }
     private val voices = Array(Kit.TRACKS * 2) { Voice() } // current + fading-out voice per track
     private val driveL = Overdrive(fs)
     private val driveR = Overdrive(fs)
@@ -134,6 +180,7 @@ class DrumEngine(val sampleRate: Int, private val samples: SampleBank) : Sequenc
 
     private var stepIndex = -1
     private var samplesToNextStep = 0.0
+    private var stepLength = 1.0
 
     override fun play() = post(CMD_PLAY, 0)
     override fun stop() = post(CMD_STOP, 0)
@@ -161,20 +208,33 @@ class DrumEngine(val sampleRate: Int, private val samples: SampleBank) : Sequenc
                     stepIndex = -1
                     samplesToNextStep = 0.0
                     playingPattern = selectedPattern
+                    tick = -1
+                    abandonTake()
                     isPlaying = true
                 }
                 CMD_STOP -> {
+                    cancelLoopRecording()
+                    abandonTake()
+                    loopStep = -1
                     isPlaying = false
                     currentStep = -1
                 }
                 CMD_PANIC -> {
+                    cancelLoopRecording()
+                    abandonTake()
+                    loopStep = -1
+                    for (v in loopVoices) v.data = null
                     isPlaying = false
                     currentStep = -1
                     for (v in voices) v.data = null
                     delay.clear()
                     reverb.clear()
                 }
-                CMD_TRIGGER -> hit(arg and 0xff, arg and 0x100 != 0)
+                CMD_TRIGGER -> {
+                    hit(arg and 0xff, arg and 0x100 != 0)
+                    // A tap goes to the nearest step of a take.
+                    if (isPlaying) capture(arg and 0xff, arg and 0x100 != 0, if (samplesToNextStep < stepLength / 2) tick + 1 else tick)
+                }
             }
         }
         qRead.set(r)
@@ -206,7 +266,8 @@ class DrumEngine(val sampleRate: Int, private val samples: SampleBank) : Sequenc
             if (isPlaying) {
                 if (samplesToNextStep <= 0.0) {
                     advanceStep()
-                    samplesToNextStep += stepSamples * (if (stepIndex % 2 == 0) 1.0 + swing else 1.0 - swing)
+                    stepLength = stepSamples * (if (stepIndex % 2 == 0) 1.0 + swing else 1.0 - swing)
+                    samplesToNextStep += stepLength
                 }
                 samplesToNextStep -= 1.0
             }
@@ -220,6 +281,12 @@ class DrumEngine(val sampleRate: Int, private val samples: SampleBank) : Sequenc
                 val t = vi shr 1
                 l += s * gainL[t]
                 r += s * gainR[t]
+            }
+            for (v in loopVoices) {
+                val data = v.data ?: continue
+                val s = v.next(data)
+                l += s * v.gainL
+                r += s * v.gainR
             }
 
             val drive = smooth[DrumParam.DRIVE.ordinal]
@@ -246,15 +313,111 @@ class DrumEngine(val sampleRate: Int, private val samples: SampleBank) : Sequenc
 
     private fun advanceStep() {
         stepIndex++
+        tick++
         if (stepIndex >= bank.length(playingPattern)) stepIndex = 0
         if (stepIndex == 0) playingPattern = selectedPattern
+        if (takeStart >= 0 && (tick >= takeStart + takeLength || loopRecording != takeLength)) finishTake()
+        val wanted = loopRecording
+        if (wanted > 0 && takeStart < 0 && tick % wanted == 0) startTake(wanted)
+        if (takeStart >= 0) loopRecordStep = tick - takeStart
         val m = mutes.get()
+        playLoop(m)
         for (t in 0 until Kit.TRACKS) {
             if (m and (1 shl t) != 0) continue
             val row = bank.row(playingPattern, t)
-            if (row and (1 shl stepIndex) != 0) hit(t, row and (1 shl (stepIndex + 16)) != 0)
+            if (row and (1 shl stepIndex) != 0) {
+                val accent = row and (1 shl (stepIndex + 16)) != 0
+                hit(t, accent)
+                capture(t, accent, tick)
+            }
         }
         currentStep = stepIndex
+    }
+
+    private fun playLoop(mutes: Int) {
+        val l = loop
+        if (l == null || !loopOn) {
+            loopStep = -1
+            return
+        }
+        val at = tick % l.steps
+        loopStep = at
+        for (h in l.hitsAt(at)) {
+            // Where the pattern plays this very sound on this step, one hit is enough (no jump in level after a take).
+            val row = bank.row(playingPattern, h.track)
+            val doubled = mutes and (1 shl h.track) == 0 && row and (1 shl stepIndex) != 0 &&
+                kit(h.track) == h.kit && sample(h.track) == h.sample
+            if (!doubled) playHit(h)
+            if (takeStart >= 0) keep(h.at(tick - takeStart))
+        }
+    }
+
+    private fun playHit(h: DrumHit) {
+        val cur = loopVoices[h.track * 2]
+        val old = loopVoices[h.track * 2 + 1]
+        if (cur.data != null) {
+            old.copyFrom(cur)
+            old.fadeMul = stealFade
+        }
+        if (h.track == Kit.CLOSED_HAT) {
+            for (i in 0..1) loopVoices[Kit.OPEN_HAT * 2 + i].takeIf { it.data != null }?.fadeMul = chokeFade
+        }
+        cur.start(samples.get(h.kit, h.sample), h.tune, h.decay, h.velocity)
+        val g = h.level.toDouble() * h.level * 1.6
+        val pan = h.pan * PI / 2
+        cur.gainL = g * cos(pan) * SQRT2
+        cur.gainR = g * sin(pan) * SQRT2
+        hits.incrementAndGet(h.track)
+    }
+
+    /** The sound [track] makes now, as a loop hit on [step]. */
+    private fun snapshotHit(track: Int, accent: Boolean, step: Int) = DrumHit(
+        step, track, kit(track), sample(track), get(track, TrackParam.TUNE), get(track, TrackParam.DECAY),
+        (VELOCITY * (if (accent) 1.0 + get(DrumParam.ACCENT) * 0.9 else 1.0)).toFloat(),
+        get(track, TrackParam.LEVEL), get(track, TrackParam.PAN),
+    )
+
+    /** Notes a live hit for the running take, or holds it for the take about to start. [at] is in ticks. */
+    private fun capture(track: Int, accent: Boolean, at: Int) {
+        if (track !in 0 until Kit.TRACKS) return
+        if (takeStart >= 0) {
+            // A tap just ahead of the loop's end belongs to its downbeat.
+            keep(snapshotHit(track, accent, (at - takeStart) % takeLength))
+        } else if (loopRecording > 0 && at > tick && at % loopRecording == 0) {
+            earlyTick = at
+            early[track] = snapshotHit(track, accent, 0)
+        }
+    }
+
+    private fun keep(h: DrumHit) {
+        take[h.step * Kit.TRACKS + h.track] = h
+    }
+
+    private fun startTake(length: Int) {
+        take.fill(null)
+        takeStart = tick
+        takeLength = length
+        if (earlyTick == tick) for (h in early) if (h != null) keep(h)
+        early.fill(null)
+    }
+
+    private fun finishTake() {
+        if (loopRecording == takeLength) {
+            val recorded = take.filterNotNull()
+            if (recorded.isNotEmpty()) {
+                loop = DrumLoop(takeLength, recorded)
+                loopOn = true
+            }
+            loopRecording = 0
+        }
+        abandonTake() // cancelled or re-armed: a new take starts on its own boundary
+    }
+
+    private fun abandonTake() {
+        takeStart = -1
+        loopRecordStep = -1
+        earlyTick = -1
+        early.fill(null)
     }
 
     private fun hit(track: Int, accent: Boolean) {
@@ -271,19 +434,27 @@ class DrumEngine(val sampleRate: Int, private val samples: SampleBank) : Sequenc
             for (i in 0..1) voices[Kit.OPEN_HAT * 2 + i].takeIf { it.data != null }?.fadeMul = chokeFade
         }
         val accentAmount = get(DrumParam.ACCENT).toDouble()
-        val decay = get(track, TrackParam.DECAY).toDouble()
-        cur.data = samples.get(kit(track), sample(track))
-        cur.pos = 0.0
-        cur.inc = 2.0.pow((get(track, TrackParam.TUNE) - 0.5) * 24.0 / 12.0)
-        cur.velocity = VELOCITY * (if (accent) 1.0 + accentAmount * 0.9 else 1.0)
-        cur.env = 1.0
-        cur.envMul = if (decay >= 0.99) 1.0 else exp(-1.0 / (0.03 * 10.0.pow(decay * 2.0) * fs))
-        cur.fade = 1.0
-        cur.fadeMul = 1.0
+        cur.start(
+            samples.get(kit(track), sample(track)), get(track, TrackParam.TUNE), get(track, TrackParam.DECAY),
+            (VELOCITY * (if (accent) 1.0 + accentAmount * 0.9 else 1.0)).toFloat(),
+        )
         hits.incrementAndGet(track)
     }
 
+    private fun Voice.start(sound: FloatArray, tune: Float, decay: Float, level: Float) {
+        data = sound
+        pos = 0.0
+        inc = 2.0.pow((tune - 0.5) * 24.0 / 12.0)
+        velocity = level.toDouble()
+        env = 1.0
+        envMul = if (decay >= 0.99f) 1.0 else exp(-1.0 / (0.03 * 10.0.pow(decay * 2.0) * fs))
+        fade = 1.0
+        fadeMul = 1.0
+    }
+
     private class Voice {
+        var gainL = 0.0 // only loop voices carry their own level and pan
+        var gainR = 0.0
         var data: FloatArray? = null
         var pos = 0.0
         var inc = 1.0
@@ -296,6 +467,7 @@ class DrumEngine(val sampleRate: Int, private val samples: SampleBank) : Sequenc
         fun copyFrom(o: Voice) {
             data = o.data; pos = o.pos; inc = o.inc; velocity = o.velocity
             env = o.env; envMul = o.envMul; fade = o.fade; fadeMul = o.fadeMul
+            gainL = o.gainL; gainR = o.gainR
         }
 
         /** Next output sample; 4-point Hermite interpolation when retuned. */

@@ -81,6 +81,12 @@ object Guide {
                 GuideArt.KNOB,
             ),
             GuidePage(
+                "Enregistrer des boucles",
+                "Synthés : MOTION active les mouvements enregistrés. REC lance la boucle de 4 ou 8 pas ; tenez et tournez un bouton, il est mémorisé. " +
+                    "Batteries : REC" + (if (touch) " LOOP" else "") + " capture ce que joue la couche, puis LOOP la rejoue pendant que vous composez d'autres rythmes. CLEAR efface.",
+                GuideArt.KNOB,
+            ),
+            GuidePage(
                 "Le sampler",
                 "Choisissez un pad, puis REC pour enregistrer au micro ou LOAD pour importer un son. " +
                     "Réglez ensuite filtre, bitcrusher et drive, et placez-le dans la grille.",

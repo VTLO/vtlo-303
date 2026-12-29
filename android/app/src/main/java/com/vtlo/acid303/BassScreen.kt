@@ -17,6 +17,7 @@ import android.widget.PopupMenu
 import android.widget.ScrollView
 import android.widget.TextView
 import com.vtlo.acid303.dsp.AcidEngine
+import com.vtlo.acid303.dsp.MotionLoop
 import com.vtlo.acid303.dsp.Param
 import com.vtlo.acid303.dsp.PatternBank
 import com.vtlo.acid303.dsp.PatternBrain
@@ -96,6 +97,9 @@ class BassScreen(
     private lateinit var bpmText: TextView
     private lateinit var lengthKnob: KnobView
     private var scope: FilterScopeView? = null
+    private lateinit var motionButton: PadButton
+    private lateinit var motionRec: PadButton
+    private lateinit var motionSteps: PadButton
     private var melody: MelodyView? = null
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -127,6 +131,10 @@ class BassScreen(
         fit.addView(content)
 
         content.addView(header(compact = true).apply {
+            // The automation switches sit between the title and the tempo.
+            (this as LinearLayout).addView(motionBar(dpi(76)), 1, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                marginEnd = dpi(10)
+            })
             createPlayButton()
             (this as LinearLayout).addView(playButton, LinearLayout.LayoutParams(dpi(140), dpi(48)).apply {
                 marginStart = dpi(10)
@@ -186,6 +194,7 @@ class BassScreen(
         val left = column()
         val right = if (wide) column() else left
         left.addView(header(compact = false))
+        left.addView(motionBar(0))
         left.addView(panel("VOICE").apply { addView(FlowGrid(context, dpi(70)).also(::addVoiceControls)) })
         if (vox) left.addView(voxPanel(dpi(130))) else if (wobble) left.addView(scopePanel(dpi(110)))
         left.addView(panel("EFFECTS · MASTER").apply { addView(FlowGrid(context, dpi(70)).also(::addFxControls)) })
@@ -198,6 +207,55 @@ class BassScreen(
             content.addView(left, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
         return scroll
+    }
+
+    /** Knob automation: MOTION on or off, REC, the 4 or 8 step length and CLEAR. [width] 0 shares the row evenly. */
+    private fun motionBar(width: Int): View {
+        val motion = engine.motion
+        motionButton = PadButton(context, "MOTION", hasLed = true, dark = false).apply {
+            contentDescription = "Knob automation"
+            setOnClickListener { motion.on = !motion.on; refreshMotion() }
+        }
+        motionRec = PadButton(context, "REC", hasLed = true).apply {
+            contentDescription = "Record knob movements"
+            setOnClickListener {
+                if (motion.recording) motion.recording = false
+                else {
+                    motion.on = true
+                    motion.recording = true
+                    if (!host.transport.playing) host.toggleTransport()
+                }
+                refreshMotion()
+            }
+        }
+        motionSteps = PadButton(context, "4 STEPS", dark = false).apply {
+            setOnClickListener { motion.steps = if (motion.steps == 4) 8 else 4; refreshMotion() }
+        }
+        val clear = PadButton(context, "CLEAR", dark = false).apply {
+            contentDescription = "Erase the recorded knob movements"
+            setOnClickListener { motion.clear(); refreshMotion() }
+        }
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            for (v in listOf(motionButton, motionRec, motionSteps, clear)) {
+                addView(v, LinearLayout.LayoutParams(width, dpi(48), if (width == 0) 1f else 0f).apply { marginEnd = dpi(4) })
+            }
+        }
+    }
+
+    /** The automation switches, and the recorded knobs moving with their lanes. */
+    private fun refreshMotion() {
+        val m = engine.motion
+        motionButton.active = m.on
+        motionRec.active = m.recording
+        val rec = if (m.recording && host.transport.playing && m.slot >= 0) "REC ${m.slot / MotionLoop.SLOTS + 1}/${m.steps}" else "REC"
+        if (motionRec.text != rec) motionRec.setLabel(rec)
+        val length = "${m.steps} STEPS"
+        if (motionSteps.text != length) motionSteps.setLabel(length)
+        knobs.forEach { (p, k) ->
+            if (!k.held) k.setValue(engine.shown(p))
+            k.marked = m.has(p)
+        }
     }
 
     /** The voice synth's panel: REC, the phrase length, the input level, and the melody as a piano roll. */
@@ -304,6 +362,7 @@ class BassScreen(
         onChange?.invoke(v)
     }, detents).also {
         it.setValue(engine.get(p))
+        it.onGrab = { held -> if (held) engine.touchKnob(p) else engine.releaseKnob(p) }
         knobs[p] = it
     }
 
@@ -614,6 +673,7 @@ class BassScreen(
     /** Renders four loops of the current pattern with the current sound to a 48 kHz WAV. */
     private fun startExport() {
         val params = Param.entries.associateWith { engine.get(it) }
+        val motion = MotionLoop().apply { copyFrom(engine.motion) }
         val steps = snapshot()
         val len = steps[0]
         host.requestExport((if (vox) "vtlo-voxsynth" else if (wobble) "vtlo-wobble" else "vtlo-303${if (number > 1) "-$number" else ""}") + "-pattern-${patternLabel(pattern)}.wav") { out ->
@@ -622,6 +682,7 @@ class BassScreen(
                 e.bank.setLength(0, len)
                 for (i in 0 until PatternBank.STEPS) e.bank.setStep(0, i, steps[i + 1])
                 e.selectedPattern = 0
+                e.motion.copyFrom(motion)
             }
         }
     }
@@ -629,7 +690,7 @@ class BassScreen(
     // ─── Refresh ─────────────────────────────────────────────
 
     override fun refreshAll() {
-        Param.entries.forEach { p -> knobs[p]?.setValue(engine.get(p)) }
+        refreshMotion()
         refreshWave()
         refreshBpm()
         refreshPatterns()
@@ -710,6 +771,7 @@ class BassScreen(
 
     override fun onFrame(playing: Boolean) {
         scope?.invalidate() // the live wobble
+        refreshMotion()
         session?.let { sn ->
             sn.tick()
             voxRec?.apply { active = sn.busy; if (text != (if (sn.busy) "STOP" else "REC VOICE")) setLabel(if (sn.busy) "STOP" else "REC VOICE") }

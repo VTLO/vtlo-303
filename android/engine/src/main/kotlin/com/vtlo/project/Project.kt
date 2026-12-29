@@ -9,6 +9,7 @@ import com.vtlo.core.dsp.Resampler
 import com.vtlo.core.dsp.WavReader
 import com.vtlo.core.seq.StepPatternBank
 import com.vtlo.drums.dsp.DrumEngine
+import com.vtlo.drums.dsp.DrumLoop
 import com.vtlo.drums.dsp.DrumParam
 import com.vtlo.drums.dsp.Kit
 import com.vtlo.drums.dsp.TrackParam
@@ -60,6 +61,9 @@ object Project {
         Param.entries.forEach { a.set(it, a.defaultOf(it)) }
         a.selectedPattern = 0
         a.chain = 1
+        a.motion.clear()
+        a.motion.on = false
+        a.motion.steps = 4
     }
 
     private fun blankDrums(d: DrumEngine, kit: Kit) {
@@ -70,6 +74,7 @@ object Project {
             d.setKit(t, kit)
             d.setMuted(t, false)
         }
+        d.clearLoop()
         d.selectedPattern = 0
     }
 
@@ -148,6 +153,8 @@ object Project {
         p["$k.patterns"] = a.bank.serialize()
         p["$k.selected"] = a.selectedPattern.toString()
         p["$k.chain"] = a.chain.toString()
+        p["$k.motion"] = a.motion.serialize()
+        p["$k.motion.on"] = a.motion.on.toString()
         Param.entries.forEach { p["$k.${it.key}"] = a.get(it).toString() }
     }
 
@@ -155,6 +162,7 @@ object Project {
         p["$k.patterns"] = d.bank.serialize()
         p["$k.selected"] = d.selectedPattern.toString()
         DrumParam.entries.forEach { p["$k.${it.key}"] = d.get(it).toString() }
+        d.loop?.let { p["$k.loop"] = it.serialize(); p["$k.loop.on"] = d.loopOn.toString() }
         for (t in 0 until Kit.TRACKS) {
             TrackParam.entries.forEach { p["$k.t$t.${it.key}"] = d.get(t, it).toString() }
             p["$k.t$t.kit"] = d.kit(t).name
@@ -239,6 +247,8 @@ object Project {
         Param.entries.forEach { a.set(it, f(p, "$k.${it.key}", a.defaultOf(it))) }
         a.selectedPattern = (p.getProperty("$k.selected")?.toIntOrNull() ?: 0).coerceIn(0, PatternBank.PATTERNS - 1)
         a.chain = (p.getProperty("$k.chain")?.toIntOrNull() ?: 1).coerceIn(1, 8)
+        p.getProperty("$k.motion")?.let(a.motion::deserialize)
+        a.motion.on = p.getProperty("$k.motion.on").toBoolean()
     }
 
     private fun readDrums(p: Properties, d: DrumEngine, k: String) {
@@ -253,5 +263,7 @@ object Project {
             d.setMuted(t, p.getProperty("$k.t$t.mute").toBoolean())
         }
         d.selectedPattern = (p.getProperty("$k.selected")?.toIntOrNull() ?: 0).coerceIn(0, StepPatternBank.PATTERNS - 1)
+        d.loop = p.getProperty("$k.loop")?.let(DrumLoop::parse)
+        d.loopOn = d.loop != null && p.getProperty("$k.loop.on").toBoolean()
     }
 }
