@@ -130,7 +130,15 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
         canvas.requestFocusInWindow()
     }
 
+    private var intro: IntroLayer? = null
+
     fun show() {
+        // The opening animation, over the studio until it ends or a click or key skips it.
+        intro = runCatching { IntroLayer() }.getOrNull()
+        Timer(30) { e ->
+            canvas.repaint()
+            if (intro?.done != false) { intro = null; (e.source as Timer).stop() }
+        }.start()
         frame.isVisible = true
         studio.output.start()
         Timer(500) { studio.output.error?.let(::toast) }.apply { isRepeats = false; start() }
@@ -344,6 +352,7 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
     }
 
     private fun handleKey(e: KeyEvent): Boolean {
+        intro?.let { if (e.id == KeyEvent.KEY_PRESSED) it.skip(); return true }
         val pressed = e.id == KeyEvent.KEY_PRESSED
         if (e.id != KeyEvent.KEY_PRESSED && e.id != KeyEvent.KEY_RELEASED) return false
         // With a deck open, its keys (1-4, Q-R, A-F, Z-V) play the pads instead of the page's own keys.
@@ -492,6 +501,7 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
 
         /** Pointer input in design units: what the mouse listener and the video recorder both use. */
         fun pointerPress(x: Float, y: Float, right: Boolean, clicks: Int, shift: Boolean) {
+            intro?.let { it.skip(); return }
             guide?.let {
                 it.overlay.tap(x, y)
                 closeGuideIfDone()
@@ -531,7 +541,10 @@ class StudioWindow(override val studio: Studio, screenFactory: (Host) -> List<Sc
             return if (guide != null) null else hit(x, y)?.tooltip
         }
 
-        override fun paintComponent(g: Graphics) = paintAll(g as Graphics2D, width, height)
+        override fun paintComponent(g: Graphics) {
+            paintAll(g as Graphics2D, width, height)
+            intro?.paint(g, width, height)
+        }
 
         fun paintAll(g: Graphics2D, width: Int, height: Int, overlay: ((Graphics2D) -> Unit)? = null) {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)

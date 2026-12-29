@@ -20,6 +20,8 @@ desktop app**; the **browser** version is the TB-303 bass line synth with the tw
 the ready-made builds from the [latest release](../../releases/latest) or from
 [`downloads/`](downloads/).
 
+The app opens on a 3D jigsaw sphere that comes apart over two live diagrams, a cam sequencer and the flow around a cylinder. A tap or click skips it.
+
 ## Interface
 
 The apps share one look, light grey device cards with a title bar, an orange power dot, cyan value arcs and yellow for what is on, over dark sequencer and clip areas; **orange** for what is on or selected,
@@ -405,7 +407,7 @@ Ready-to-install builds, committed to the repository (checksums in `SHA256SUMS`)
 |---|---|
 | Android 8.0+ (APK) | `VTLO-3O3-android.apk` |
 | Windows 10/11 x64 installer | `VTLO-3O3-Setup-windows-x64.exe` |
-| Linux, Debian/Ubuntu (`sudo apt install ./vtlo-3o3_1.6.0_amd64.deb`) | `vtlo-3o3_1.6.0_amd64.deb` |
+| Linux, Debian/Ubuntu (`sudo apt install ./vtlo-3o3_1.7.0_amd64.deb`) | `vtlo-3o3_1.7.0_amd64.deb` |
 | Linux, any distribution (unpack and run) | `VTLO-3O3-linux-x64.tar.gz` |
 | Browser version for Windows and Linux (launchers included) | `VTLO-303-web-windows-linux.zip` |
 

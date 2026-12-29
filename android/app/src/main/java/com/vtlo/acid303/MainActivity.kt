@@ -126,6 +126,14 @@ class MainActivity : Activity(), ScreenHost {
         val guidePage = savedInstanceState?.getInt(STATE_GUIDE, -1) ?: -1
         if (guidePage >= 0) showGuide(guidePage)
         else if (savedInstanceState == null && !app.prefs().getBoolean(KEY_GUIDE_SEEN, false)) showGuide(0)
+        if (savedInstanceState == null) showIntro() // on a launch, not on a rotation
+    }
+
+    /** The opening animation, above everything else until it ends or is tapped away. */
+    private fun showIntro() {
+        var view: IntroView? = null
+        view = IntroView(this) { view?.let(root::removeView) }
+        root.addView(view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
     }
 
     private fun showGuide(startPage: Int = 0) {
